@@ -35,6 +35,9 @@ class TransactionRepository:
             )
         """)
         self.conn.commit()
+        
+    def close(self):
+        self.conn.close()
     
     # GETTER & SETTER SQLite
     def getAll(self):
@@ -86,35 +89,89 @@ class TransactionRepository:
     # def setTransactionID(self, transactionID):
     #     pass
 
-    def getCashier(self):
-        pass    
+    def getCashier(self, transactionID):
+        self.c.execute(
+            "SELECT cashierID FROM Transactions WHERE transactionID = ?",
+            (transactionID,)
+        )
+        row = self.c.fetchone()
+        if row is None:
+            return None
+        return row[0]
 
-    def setCashier(self, cashier):
-        pass
+    def setCashier(self, transactionID, cashierID):
+        self.c.execute(
+            "UPDATE Transactions SET cashierID = ? WHERE transactionID = ?",
+            (cashierID, transactionID)
+        )
+        self.conn.commit()
 
-    def getListProduct(self):
-        pass
+    def getListProduct(self, transactionID):
+        self.c.execute(
+            "SELECT listProduct FROM Transactions WHERE transactionID = ?",
+            (transactionID,)
+        )
+        row = self.c.fetchone()
+        if row is None:
+            return None
+        return json.loads(row[0])
 
-    def setListProduct(self, ListProduct):
-        pass
+    def setListProduct(self, transactionID, ListProduct):
+        self.c.execute(
+            "UPDATE Transactions SET listProduct = ? WHERE transactionID = ?",
+            (json.dumps(ListProduct), transactionID)
+        )
+        self.conn.commit()
 
-    def getPromo(self):
-        pass
+    def getPromo(self, transactionID):
+        self.c.execute(
+            "SELECT promoID FROM Transactions WHERE transactionID = ?",
+            (transactionID,)
+        )
+        row = self.c.fetchone()
+        if row is None:
+            return None
+        return row[0]
 
-    def setPromo(self, promo):
-        pass
+    def setPromo(self, transactionID, promoID):
+        self.c.execute(
+            "UPDATE Transactions SET promoID = ? WHERE transactionID = ?",
+            (promoID, transactionID)
+        )
+        self.conn.commit()
 
-    def getTotalPayment(self):
-        pass
+    def getTotalPayment(self, transactionID):
+        self.c.execute(
+            "SELECT totalPayment FROM Transactions WHERE transactionID = ?",
+            (transactionID,)
+        )
+        row = self.c.fetchone()
+        if row is None:
+            return None
+        return row[0]
 
-    def setTotalPayment(self, totalPayment):
-        pass
+    def setTotalPayment(self, transactionID, totalPayment):
+        self.c.execute(
+            "UPDATE Transactions SET totalPayment = ? WHERE transactionID = ?",
+            (totalPayment, transactionID)
+        )
+        self.conn.commit()
 
-    def getDate(self):
-        pass
-
-    def setDate(self, date):
-        pass
+    def getDate(self, transactionID):
+        self.c.execute(
+            "SELECT date FROM Transactions WHERE transactionID = ?",
+            (transactionID,)
+        )
+        row = self.c.fetchone()
+        if row is None:
+            return None
+        return datetime.fromisoformat(row[0])
+    def setDate(self, transactionID, date: datetime):
+        self.c.execute(
+            "UPDATE Transactions SET date = ? WHERE transactionID = ?",
+            (date.isoformat(), transactionID)
+        )
+        self.conn.commit()
 
 
 
