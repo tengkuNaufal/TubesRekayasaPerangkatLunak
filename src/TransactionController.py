@@ -23,3 +23,20 @@ class TransactionController:
                 transaction.paymentMethod,
                 transaction.totalPayment,
                 transaction.date.isoformat(sep=' '))
+        
+    @staticmethod
+    def addItemToTransaction():
+        pass
+
+    @staticmethod
+    def deleteItemFromTransaction():
+        pass
+
+    @staticmethod
+    def applyPromo():
+        pass
+
+    @staticmethod
+    def finalizeTransaction():
+        pass
+

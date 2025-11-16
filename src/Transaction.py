@@ -30,7 +30,7 @@ class TransactionRepository:
                 listProduct TEXT,
                 promoID INTEGER,
                 paymentMethod TEXT,
-                totalPayment INTEGER,
+                totalPayment FLOAT,
                 date TEXT
             )
         """)
@@ -39,7 +39,14 @@ class TransactionRepository:
     def close(self):
         self.conn.close()
     
-    # GETTER & SETTER SQLite
+    # GETTER & SETTER
+    def insertTransaction(self, transaction: Transaction):
+        self.c.execute(
+            "INSERT INTO Transactions (cashierID, memberID, listProduct, promoID, paymentMethod, totalPayment, date) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (transaction.cashierID, transaction.memberID, json.dumps(transaction.listProduct), transaction.promoID, transaction.paymentMethod, transaction.totalPayment, transaction.date.isoformat())
+        )
+        self.conn.commit()
+
     def getAll(self):
         self.c.execute("SELECT * FROM Transactions")
         result = self.c.fetchall()
@@ -78,13 +85,6 @@ class TransactionRepository:
         date = datetime.fromisoformat(result[7])
             )
         return transaction
-    
-    def insertTransaction(self, transaction: Transaction):
-        self.c.execute(
-            "INSERT INTO Transactions (cashierID, memberID, listProduct, promoID, paymentMethod, totalPayment, date) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (transaction.cashierID, transaction.memberID, json.dumps(transaction.listProduct), transaction.promoID, transaction.paymentMethod, transaction.totalPayment, transaction.date.isoformat())
-        )
-        self.conn.commit()
 
     # def setTransactionID(self, transactionID):
     #     pass
