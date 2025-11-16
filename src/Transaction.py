@@ -1,9 +1,10 @@
 import sqlite3
 from datetime import datetime
 import json
+from typing import List 
 
 class Transaction:
-    def __init__(self, transactionID, cashierID, memberID, listProduct, promoID, paymentMethod, totalPayment, date: datetime):
+    def __init__(self, transactionID, cashierID, memberID, listProduct: List[int], promoID, paymentMethod, totalPayment, date: datetime):
         self.transactionID = transactionID
         self.cashierID = cashierID
         self.memberID = memberID
@@ -173,6 +174,6 @@ class TransactionRepository:
         )
         self.conn.commit()
 
-
+    # def swapTransactionID(self, t1, t2):
 
     
