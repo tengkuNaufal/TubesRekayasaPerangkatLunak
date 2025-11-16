@@ -69,12 +69,12 @@ class ReceiptRepository:
         if result == None:
             return None
         rec = Receipt(
-            receiptID = row[0],
-            transactionID = row[1],
-            listProduct = json.loads(row[2]),
-            totalPrice = row[3],
-            paymentMethod = row[4],
-            printDate = datetime.fromisoformat(row[5])
+            receiptID = result[0],
+            transactionID = result[1],
+            listProduct = json.loads(result[2]),
+            totalPrice = result[3],
+            paymentMethod = result[4],
+            printDate = datetime.fromisoformat(result[5])
         )
         return rec
     
