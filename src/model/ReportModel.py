@@ -35,20 +35,63 @@ class ReportRepository:
         self.conn.close()
 
     # ---- Selektor ----
+    def insertReport(self, report: Report):
+        self.c.execute(
+            "INSERT INTO Report (dateRange, type, data) VALUES (?, ?, ?)",
+            (report.dateRange, report.type, report.data)
+        )
+        self.conn.commit()
+    
+    def getAll(self):
+        self.c.execute("SELECT * FROM Report")
+        result = self.c.fetchall()
+        
+        if result == []:
+            return None
+        
+        reports = []
+        for row in result:
+            start, end = json.loads(row[1]),
+            report = Report(
+                reportID = row[0],
+                dateRange = (datetime.fromisoformat(start), datetime.fromisoformat(end)),
+                type = row[2],
+                data = json.loads(row[3])
+            )
+            reports.append(report)
+        return reports
+    
+    def getByID(self, reportID):
+        self.c.execute(
+            "SELECT reportID FROM Report WHERE reportID = ?",
+            (reportID,)
+        )
+        result = self.c.fetchone()
+        if result == None:
+            return None
+        start, end = json.loads(row[1]),
+        report = Report(
+            reportID = row[0],
+            dateRange = (datetime.fromisoformat(start), datetime.fromisoformat(end)),
+            type = row[2],
+            data = json.loads(row[3])
+        )
+        return report
+    
     def getReportID(self):
         self.c.execute("SELECT reportID FROM Report ORDER BY reportID DESC")
-        row = self.c.fetchone()
-        return row[0]
+        result = self.c.fetchone()
+        return result[0]
         
     def getDateRange(self, reportID):
         self.c.execute(
             "SELECT dateRange FROM Report WHERE reportID = ?",
             (reportID,)
         )
-        row = self.c.fetchone()
-        if row is None:
+        result = self.c.fetchone()
+        if result is None:
             return None
-        start, end = json.loads(row[0])
+        start, end = json.loads(result[0])
         return (datetime.fromisoformat(start), datetime.fromisoformat(end))
         
     def getType(self, reportID):
@@ -56,20 +99,20 @@ class ReportRepository:
             "SELECT type FROM Report WHERE reportID = ?",
             (reportID,)
         )
-        row = self.c.fetchone()
-        if row is None:
+        result = self.c.fetchone()
+        if result is None:
             return None
-        return row[0]
+        return result[0]
         
     def getData(self, reportID):
         self.c.execute(
             "SELECT data FROM Report WHERE reportID = ?",
             (reportID,)
         )
-        row = self.c.fetchone()
-        if row is None:
+        result = self.c.fetchone()
+        if result is None:
             return None
-        return json.loads(row[0])
+        return json.loads(result[0])
 
     
     # ---- Mutator ----
