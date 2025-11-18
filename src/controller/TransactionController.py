@@ -2,8 +2,8 @@ from datetime import datetime
 import json
 from typing import List
 
-from model.Transaction import Transaction
-from model.Transaction import TransactionRepository
+from model.TransactionModel import Transaction
+from model.TransactionModel import TransactionRepository
 
 class TransactionController:
     
