@@ -20,8 +20,7 @@ class Promo:
         conn.close()
         print("Database Promo berhasil diinisialisasi.")
     def Connect():
-        conn = sqlite3.connect('CasyncPromo.db')
-        cursor = conn.cursor()
+        return sqlite3.connect(DB_NAME)
 
     def __init__(self, promoID, name, type, startDate, endDate, isActive):
         self._promoID = promoID
@@ -64,7 +63,8 @@ class Promo:
             return False
     def add_promo(self):
         """Menyimpan data baru ke DB (INSERT)."""
-        Promo.Connect()
+        conn = Promo.Connect()
+        cursor = conn.cursor()
         try:
             # Kita siapkan nilai default None untuk atribut anak
             disc_type = getattr(self, 'discount_type', None)
@@ -193,25 +193,25 @@ class BuyXGetYPromo(Promo):
         self.save_state() # Simpan perubahan ke DB
 
 
-    # --- FUNGSI HELPER UNTUK LOAD DATA DARI DB ---
-    def load_promo_by_id(id_promo):
-        """Factory Function: Mengambil data DB dan mengubahnya kembali jadi Objek Python"""
-        conn = sqlite3.connect(DB_NAME)
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM promos WHERE promo_id = ?", (id_promo,))
-        row = cursor.fetchone()
-        conn.close()
+# --- FUNGSI HELPER UNTUK LOAD DATA DARI DB ---
+def load_promo_by_id(id_promo):
+    """Factory Function: Mengambil data DB dan mengubahnya kembali jadi Objek Python"""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM promos WHERE promo_id = ?", (id_promo,))
+    row = cursor.fetchone()
+    conn.close()
 
-        if row:
-            # Mapping kolom DB sesuai urutan CREATE TABLE
-            # 0:id, 1:name, 2:type, 3:start, 4:end, 5:active, 
-            # 6:disc_type, 7:disc_val, 8:buy_qty, 9:free_qty, 10:free_prod
-            p_id, name, p_type, start, end, active = row[0], row[1], row[2], row[3], row[4], bool(row[5])
+    if row:
+        # Mapping kolom DB sesuai urutan CREATE TABLE
+        # 0:id, 1:name, 2:type, 3:start, 4:end, 5:active, 
+        # 6:disc_type, 7:disc_val, 8:buy_qty, 9:free_qty, 10:free_prod
+        p_id, name, p_type, start, end, active = row[0], row[1], row[2], row[3], row[4], bool(row[5])
 
-            if p_type == "DISCOUNT":
-                return DiscountPromo(p_id, name, start, end, active, row[6], row[7])
-            elif p_type == "BUY_X_GET_Y":
-                return BuyXGetYPromo(p_id, name, start, end, active, row[8], row[9], row[10])
+        if p_type == "DISCOUNT":
+            return DiscountPromo(p_id, name, start, end, active, row[6], row[7])
+        elif p_type == "BUY_X_GET_Y":
+            return BuyXGetYPromo(p_id, name, start, end, active, row[8], row[9], row[10])
         
-        print("Promo tidak ditemukan.")
-        return None
+    print("Promo tidak ditemukan.")
+    return None
