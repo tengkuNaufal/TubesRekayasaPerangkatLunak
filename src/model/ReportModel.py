@@ -69,12 +69,12 @@ class ReportRepository:
         result = self.c.fetchone()
         if result == None:
             return None
-        start, end = json.loads(row[1]),
+        start, end = json.loads(result[1]),
         report = Report(
-            reportID = row[0],
+            reportID = result[0],
             dateRange = (datetime.fromisoformat(start), datetime.fromisoformat(end)),
-            type = row[2],
-            data = json.loads(row[3])
+            type = result[2],
+            data = json.loads(result[3])
         )
         return report
     
