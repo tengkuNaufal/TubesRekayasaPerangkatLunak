@@ -1,4 +1,5 @@
 import sqlite3
+from model.Database import getConnection
 
 class Product:
     # ------------------------------
@@ -15,7 +16,7 @@ class Product:
     # DB Connection
     # ------------------------------
     def get_connection(self):
-        return sqlite3.connect("database/cashync.db")
+        return sqlite3.connect(getConnection())
 
     # ================================
     # GET product by ID (Q-401)

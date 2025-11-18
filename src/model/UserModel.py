@@ -1,5 +1,5 @@
 import sqlite3
-from model.database import get_connection
+from model.Database import getConnection
 
 class User:
 
@@ -8,6 +8,20 @@ class User:
         self.username = username
         self.password = password
         self.role = role
+    
+def initDB():
+    conn = getConnection()
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            userID INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            pass_user TEXT NOT NULL,
+            role TEXT NOT NULL
+        );
+    """)
+    conn.commit()
+    conn.close()
 
     @staticmethod
     def createUser(username, password, role):

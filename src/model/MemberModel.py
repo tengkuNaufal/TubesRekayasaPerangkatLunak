@@ -1,9 +1,10 @@
 import sqlite3
+from model.Database import getConnection
 
 class Member :
     # ========== Inisialisasi ===========
     def InitDB():
-        conn = sqlite3.connect('CasyncMember.db')
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS members (
@@ -16,7 +17,7 @@ class Member :
         conn.commit()
         conn.close()
     def Connect():
-        conn = sqlite3.connect('CasyncMember.db')
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
     def __init__(self, id, name, point, phoneNumber):
         self._id = id

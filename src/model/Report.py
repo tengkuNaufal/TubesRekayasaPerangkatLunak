@@ -1,4 +1,4 @@
-from database.db import get_connection
+from Database import getConnection
 
 class Report :
     # ---- Konstruktor ----

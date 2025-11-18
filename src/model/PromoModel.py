@@ -1,4 +1,5 @@
 import sqlite3
+from model.Database import getConnection
 from datetime import datetime
 
 class Promo:
@@ -20,7 +21,7 @@ class Promo:
         conn.close()
         print("Database Promo berhasil diinisialisasi.")
     def Connect():
-        return sqlite3.connect(DB_NAME)
+        return sqlite3.connect(getConnection())
 
     def __init__(self, promoID, name, type, startDate, endDate, isActive):
         self._promoID = promoID
