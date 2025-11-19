@@ -19,17 +19,34 @@ class ReportController:
     def getReportData(reportID):
         return ReportRepository.getByID(reportID)
     
-    # @staticmethod
-    # def getDataByDate():
-    #     return TransactionController.getTransactionData(dateRange[0], dateRange[1])
+    @staticmethod
+    def getDataByDate(dateRange: tuple):
+        # return TransactionController.getTransactionData(dateRange[0], dateRange[1])
+        return []
 
     @staticmethod
     def getTodayData():
-        pass
+        start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start.replace(
+            hour=datetime.max.hour,
+            minute=datetime.max.minute,
+            second=datetime.max.second,
+            microsecond=datetime.max.microsecond
+            )
+        print(end.isoformat())
+        return ReportController.getDataByDate((start, end))
 
     @staticmethod
     def getXDayAgoData(x: int):
-        pass
+        start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        start = start - timedelta(days=x)
+        end = start.replace(
+            hour=datetime.max.hour,
+            minute=datetime.max.minute,
+            second=datetime.max.second,
+            microsecond=datetime.max.microsecond
+            )
+        return ReportController.getDataByDate((start, end))
 
     @staticmethod
     def getThisWeekData():
