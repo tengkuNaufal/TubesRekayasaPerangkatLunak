@@ -10,7 +10,7 @@ class User:
         self.role = role
     
 def initDB():
-    conn = getConnection()
+    conn = sqlite3.connect(getConnection())
     cur = conn.cursor()
     cur.execute("""
         CREATE TABLE IF NOT EXISTS users (
@@ -27,7 +27,7 @@ def initDB():
     def createUser(username, password, role):
         conn = None
         try:
-            conn = get_connection()
+            conn = sqlite3.connect(getConnection())
             cur = conn.cursor()
 
             cur.execute(
@@ -52,7 +52,7 @@ def initDB():
 
     @staticmethod
     def getAllUserAttributes(username):
-        conn = get_connection()
+        conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
 
         cur.execute("""
@@ -75,7 +75,7 @@ def initDB():
  
     @staticmethod
     def getUserID(username):
-        conn = get_connection()
+        conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
 
         cur.execute("SELECT userID FROM users WHERE username = ?", (username,))
@@ -85,7 +85,7 @@ def initDB():
 
     @staticmethod
     def getUsername(userID):
-        conn = get_connection()
+        conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
 
         cur.execute("SELECT username FROM users WHERE userID = ?", (userID,))
@@ -95,7 +95,7 @@ def initDB():
 
     @staticmethod
     def getPassword(userID):
-        conn = get_connection()
+        conn = conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
 
         cur.execute("SELECT pass_user FROM users WHERE userID = ?", (userID,))
@@ -105,7 +105,7 @@ def initDB():
 
     @staticmethod
     def getRole(userID):
-        conn = get_connection()
+        conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
 
         cur.execute("SELECT role FROM users WHERE userID = ?", (userID,))
@@ -116,7 +116,7 @@ def initDB():
     # --- SETTERS (Q-106 – Q-108) ---
     @staticmethod
     def setUsername(userID, username):
-        conn = get_connection()
+        conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
 
         cur.execute("UPDATE users SET username = ? WHERE userID = ?", (username, userID))
@@ -127,7 +127,7 @@ def initDB():
 
     @staticmethod
     def setPassword(userID, password):
-        conn = get_connection()
+        conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
 
         cur.execute("UPDATE users SET pass_user = ? WHERE userID = ?", (password, userID))
@@ -138,7 +138,7 @@ def initDB():
 
     @staticmethod
     def setRole(userID, role):
-        conn = get_connection()
+        conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
 
         cur.execute("UPDATE users SET role = ? WHERE userID = ?", (role, userID))
