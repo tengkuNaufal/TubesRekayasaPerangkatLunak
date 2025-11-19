@@ -1,69 +1,129 @@
+# controller/TransactionController.py
 from datetime import datetime
-import json
-from typing import List
-
-from model.TransactionModel import Transaction
-from model.TransactionModel import TransactionRepository
+from model.TransactionModel import Transaction, TransactionRepository
 
 class TransactionController:
-    
-    @staticmethod
-    def showf(transaction: Transaction):
-        return (transaction.transactionID,
-                transaction.cashierID,
-                transaction.memberID,
-                transaction.listProduct,
-                transaction.promoID,
-                transaction.paymentMethod,
-                transaction.totalPayment,
-                transaction.date.isoformat(sep=' '))
-        
-    @staticmethod
-    def createTransaction():
-        t = Transaction(None, None, None, [], None, None, 0, None)
-        return t
-    
-    @staticmethod
-    def addItemToTransaction(transaction: Transaction, itemID):
-        transaction.listProduct.append(itemID)
-        # transaction.totalPayment += productRepo.getPrice(itemID)
+    def __init__(self, view):
+        self.view = view
+        self.repo = TransactionRepository()
 
-    @staticmethod
-    def deleteItemFromTransaction(transaction: Transaction, itemID):
-        transaction.listProduct.remove(itemID)
-        # transaction.totalPayment -= productRepo.getPrice(itemID)
-        
-    @staticmethod
-    def resetItemInTransaction(transaction: Transaction):
-        transaction.listProduct.clear()
-        transaction.totalPayment = 0
+        # Connect UI signals
+        self.connect_ui()
+        self.load_products()
+        self.load_existing_orders()
 
-    @staticmethod
-    def applyPromo(transaction: Transaction, promoID):
-        transaction.promoID = promoID
-        # transaction.totalPayment = promoController.applyPromo(transaction, promoID)
+    # ------------------------------------------------------------------
+    # CONNECT EVENTS
+    # ------------------------------------------------------------------
+    def connect_ui(self):
+        # Member clear
+        self.view.clear_member_btn.clicked.connect(self.clear_member)
 
-    @staticmethod
-    def finalizeTransaction(cashierID, memberID, listProduct, promoID, paymentMethod, totalPayment):
-        transaction = Transaction(None, cashierID, memberID, listProduct, promoID, paymentMethod, totalPayment, datetime.now().replace(microsecond=0))
-    # def finalizeTransaction(transaction: Transaction):
-    #     transaction.cashierID = getCashier
-    #     transaction.memberID = getMember
-    #     promoID = getPromo
-    #     TransactionController.applyPromo(transaction, promoID)
-    #     transaction.paymentMethod = getPaymentMethod
-    #     transaction.date = datetime.now().replace(microsecond=0)
-        
-        repo = TransactionRepository()
-        repo.insertTransaction(transaction)
-        repo.close()
-        
-    # @staticmethod
-    # def countProduct(transaction, productID):
+        # Payment type
+        self.view.cash_btn.clicked.connect(lambda: self.view.select_method(self.view.cash_btn))
+        self.view.card_btn.clicked.connect(lambda: self.view.select_method(self.view.card_btn))
+        self.view.ewallet_btn.clicked.connect(lambda: self.view.select_method(self.view.ewallet_btn))
+
+        self.view.category_buttons[0].clicked.connect(lambda: self.view.select_category("All"))
+        self.view.category_buttons[1].clicked.connect(lambda: self.view.select_category("Beverage"))
+        self.view.category_buttons[2].clicked.connect(lambda: self.view.select_category("Food"))
+        self.view.category_buttons[3].clicked.connect(lambda: self.view.select_category("Pastry"))
+        self.view.category_buttons[4].clicked.connect(lambda: self.view.select_category("Dessert"))
+
+
+        # Confirm payment
+        self.view.confirm_btn.clicked.connect(self.confirm_payment)
+
+        # Each product card click handled dynamically
+
+    # ------------------------------------------------------------------
+    # LOAD PRODUCT LIST (dummy for now)
+    # ------------------------------------------------------------------
+    def load_products(self):
+        for card in self.view.product_cards:
+            card.mousePressEvent = lambda e, c=card: self.add_product_to_order(c)
+
+    # ------------------------------------------------------------------
+    # ADD PRODUCT TO ORDER OVERVIEW
+    # ------------------------------------------------------------------
+    def add_product_to_order(self, card):
+        name = card.product_name
+        price = card.product_price
+
+        for item in self.view.order_items:
+            if item["name"] == name:
+                item["qty"] += 1
+                item["qty_label"].setText(str(item["qty"]))
+                self.view.update_totals()
+                return 
+
+        self.view.append_order_item(name, price)
+        self.view.update_totals()
     
-    # @staticmethod
-    # def sortProduct(transaction):
-        
-    # @staticmethod
-    # def listProductWithCount(transaction):
+    def remove_product_from_order(self, card):
+        name = card.product_name
+
+    # Cari item pertama yang namanya sama
+        for item in self.view.order_items:
+            if item["name"] == name:
+                self.view.delete_order_item(item)
+                break
+
+        self.view.update_totals()
+
+    # ------------------------------------------------------------------
+    # UPDATE TOTALS
+    # ------------------------------------------------------------------
+    
+
+    # ------------------------------------------------------------------
+    # PAYMENT SELECTION
+    # ------------------------------------------------------------------
+    def select_payment(self, method):
+        self.view.payment_method = method
+
+    # ------------------------------------------------------------------
+    # CLEAR MEMBER
+    # ------------------------------------------------------------------
+    def clear_member(self):
+        self.view.member_label.setText("Member: -")
+
+    # ------------------------------------------------------------------
+    # CONFIRM PAYMENT (SAVE TO DB)
+    # ------------------------------------------------------------------
+    def confirm_payment(self):
+        if len(self.view.order_items) == 0:
+            print("Order kosong!")
+            return
+
+        products = []
+        total_payment = 0
+
+        for item in self.view.order_items:
+            products.append(item["name"])
+            total_payment += item["price"] * item["qty"]
+
+        transaction = Transaction(
+            transactionID=None,
+            cashierID=1,
+            memberID=None,
+            listProduct=products,
+            promoID=None,
+            paymentMethod=self.view.payment_method,
+            totalPayment=total_payment,
+            date=datetime.now()
+        )
+
+        self.repo.insertTransaction(transaction)
+        print("Transaksi berhasil disimpan!")
+
+        self.view.reset_order()
+        self.update_totals()
+
+    # ------------------------------------------------------------------
+    # LOAD EXISTING ORDERS (OPTIONAL)
+    # ------------------------------------------------------------------
+    def load_existing_orders(self):
+        pass
+
 
