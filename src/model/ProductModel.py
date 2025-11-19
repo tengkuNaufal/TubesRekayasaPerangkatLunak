@@ -1,5 +1,5 @@
 import sqlite3
-from model.Database import getConnection
+from model.database import getConnection
 
 class Product:
     # ------------------------------
@@ -165,3 +165,76 @@ class Product:
 
         conn.commit()
         conn.close()
+
+    def updateProduct(self, productID, name=None, category=None, price=None, stock=None):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        query = """
+        UPDATE product
+        SET name = COALESCE(?, name),
+            category = COALESCE(?, category),
+            price = COALESCE(?, price),
+            stock = COALESCE(?, stock)
+        WHERE productID = ?
+        """
+
+        cursor.execute(query, (name, category, price, stock, productID))
+        conn.commit()
+        conn.close()
+    
+    def productExists(self, productID):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT 1 FROM product WHERE productID = ?", (productID,))
+        exists = cursor.fetchone() is not None
+
+        conn.close()
+        return exists
+
+    def searchProducts(self, keyword):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        query = """
+        SELECT productID, name, category, price, stock
+        FROM product
+        WHERE name LIKE ? OR category LIKE ?
+        """
+
+        cursor.execute(query, (f"%{keyword}%", f"%{keyword}%"))
+        rows = cursor.fetchall()
+        conn.close()
+
+        return [Product(*row) for row in rows]
+    
+    def getProductsByCategory(self, category):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        query = """
+        SELECT productID, name, category, price, stock
+        FROM product
+        WHERE category = ?
+        """
+
+        cursor.execute(query, (category,))
+        rows = cursor.fetchall()
+        conn.close()
+
+        return [Product(*row) for row in rows]
+    
+    def countProducts(self):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT COUNT(*) FROM product")
+        count = cursor.fetchone()[0]
+
+        conn.close()
+        return count
+
+
+
+
