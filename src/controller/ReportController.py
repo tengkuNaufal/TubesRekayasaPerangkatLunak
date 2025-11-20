@@ -104,7 +104,7 @@ class ReportController:
             microsecond=datetime.min.microsecond
         )
         end = start.replace(
-            day=calendar.monthrange(end.year, end.month)[1],
+            day=calendar.monthrange(start.year, start.month)[1],
             hour=datetime.max.hour,
             minute=datetime.max.minute,
             second=datetime.max.second,
@@ -121,13 +121,15 @@ class ReportController:
             second=datetime.min.second,
             microsecond=datetime.min.microsecond
         )
-        while start.month <= x:
-            start.month += 12
-            x -= 12
-            start.year -= 1
-        start.month -= x
+        month = start.month
+        year = start.year
+        while month <= x:
+            month += 12
+            year -= 1
+        month -= x
+        start = start.replace(year=year, month=month)
         end = start.replace(
-            day=calendar.monthrange(end.year, end.month)[1],
+            day=calendar.monthrange(start.year, start.month)[1],
             hour=datetime.max.hour,
             minute=datetime.max.minute,
             second=datetime.max.second,
@@ -147,7 +149,7 @@ class ReportController:
         )
         end = start.replace(
             month=datetime.max.month,
-            day=calendar.monthrange(end.year, datetime.max.month)[1],
+            day=calendar.monthrange(start.year, datetime.max.month)[1],
             hour=datetime.max.hour,
             minute=datetime.max.minute,
             second=datetime.max.second,
@@ -165,10 +167,10 @@ class ReportController:
             second=datetime.min.second,
             microsecond=datetime.min.microsecond
         )
-        start.year -= x
+        start = start.replace(year = start.year - x)
         end = start.replace(
             month=datetime.max.month,
-            day=calendar.monthrange(end.year, datetime.max.month)[1],
+            day=calendar.monthrange(start.year, datetime.max.month)[1],
             hour=datetime.max.hour,
             minute=datetime.max.minute,
             second=datetime.max.second,
