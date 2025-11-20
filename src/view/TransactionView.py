@@ -27,47 +27,16 @@ class TransactionView(QWidget):
         self.search_box.setObjectName("SearchBox")
         left_container.addWidget(self.search_box)
 
-        # Category buttons
+        # ================= CATEGORY BUTTONS (DYNAMIC) =================
         tab_row = QHBoxLayout()
         self.category_buttons = []
-        for label in ["All", "Beverage", "Food", "Pastry", "Dessert"]:
-            btn = QPushButton(label)
-            btn.setObjectName("CategoryBtn")
-            btn.setCheckable(True)
-            self.category_buttons.append(btn)
-            tab_row.addWidget(btn)       
-
-
+        self.category_buttons_layout = tab_row
         left_container.addLayout(tab_row)
 
         # Product Scroll Area
         scroll = QScrollArea(); scroll.setWidgetResizable(True)
         scroll_content = QWidget(); scroll_layout = QGridLayout(scroll_content)
         self.scroll_layout = scroll_layout
-
-        # Example products
-        sample_products = [
-            ("Croissant", 25000, "img/Pokeball.webp", "Pastry"),
-            ("Espresso", 18000, "img/Pokeball.webp", "Beverage"),
-            ("Chocolate Cake", 35000, "img/Pokeball.webp", "Dessert"),
-            ("Club Sandwich", 45000, "img/Pokeball.webp", "Food"),
-            ("Glazed Donut", 22000, "img/Pokeball.webp", "Dessert"),
-            ("Croissant", 25000, "img/Pokeball.webp", "Pastry"),
-            ("Espresso", 18000, "img/Pokeball.webp", "Beverage"),
-            ("Chocolate Cake", 35000, "img/Pokeball.webp", "Dessert"),
-            ("Club Sandwich", 45000, "img/Pokeball.webp", "Food"),
-            ("Glazed Donut", 22000, "img/Pokeball.webp", "Dessert"),
-        ]
-
-        row, col = 0, 0
-        for name, price, img, category in sample_products:
-            card = self.create_product_card(name, price, img, category)
-            self.product_cards.append(card)
-            scroll_layout.addWidget(card, row, col)
-            col += 1
-            if col == 4:
-                col = 0
-                row += 1
         
         for btn in self.category_buttons:
             btn.clicked.connect(lambda _, b=btn: self.filter_products(b.text()))
@@ -217,6 +186,34 @@ class TransactionView(QWidget):
                 if col == 4:
                     col = 0
                     row += 1
+    
+    def create_category_button(self, label):
+        btn = QPushButton(label)
+        btn.setObjectName("CategoryBtn")
+        btn.setCheckable(True)
+        return btn
+
+    def filter_products_advanced(self, category, keyword):
+        # Clear grid layout
+        for i in reversed(range(self.scroll_layout.count())):
+            widget = self.scroll_layout.itemAt(i).widget()
+            if widget:
+                self.scroll_layout.removeWidget(widget)
+                widget.setParent(None)
+
+        row, col = 0, 0
+
+        for card in self.product_cards:
+            match_category = (category == "All" or card.product_category == category)
+            match_keyword = (keyword in card.product_name.lower())
+
+            if match_category and match_keyword:
+                self.scroll_layout.addWidget(card, row, col)
+                col += 1
+                if col == 4:
+                    col = 0
+                    row += 1
+    
 
 
     # =============================== CSS ===============================

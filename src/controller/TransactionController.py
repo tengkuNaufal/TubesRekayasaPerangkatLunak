@@ -1,55 +1,77 @@
 # controller/TransactionController.py
 from datetime import datetime
 from model.TransactionModel import Transaction, TransactionRepository
+from model.ProductModel import Product, ProductRepository
 
 class TransactionController:
     def __init__(self, view):
         self.view = view
-        self.repo = TransactionRepository()
+        self.transaction_repo = TransactionRepository()
+        self.product_repo = ProductRepository()
 
-        # Connect UI signals
-        self.connect_ui()
+        # Initialize dummy products if database is empty
+        if self.product_repo.countProducts() == 0:
+            self.createProductDummyData()
+
+        # Setup UI bindings and load data
+        
         self.load_products()
+        self.load_categories()
+        self.connect_ui()
+        self.view.search_box.textChanged.connect(self.apply_filter)
         self.load_existing_orders()
 
+        # Default category state
+        self.view.select_category("All")
+        self.view.filter_products("All")
+
     # ------------------------------------------------------------------
-    # CONNECT EVENTS
+    # CONNECT UI EVENTS
     # ------------------------------------------------------------------
     def connect_ui(self):
-        # Member clear
+        # Member section
         self.view.clear_member_btn.clicked.connect(self.clear_member)
 
-        # Payment type
+        # Payment method selection
         self.view.cash_btn.clicked.connect(lambda: self.view.select_method(self.view.cash_btn))
         self.view.card_btn.clicked.connect(lambda: self.view.select_method(self.view.card_btn))
         self.view.ewallet_btn.clicked.connect(lambda: self.view.select_method(self.view.ewallet_btn))
 
-        self.view.category_buttons[0].clicked.connect(lambda: self.view.select_category("All"))
-        self.view.category_buttons[1].clicked.connect(lambda: self.view.select_category("Beverage"))
-        self.view.category_buttons[2].clicked.connect(lambda: self.view.select_category("Food"))
-        self.view.category_buttons[3].clicked.connect(lambda: self.view.select_category("Pastry"))
-        self.view.category_buttons[4].clicked.connect(lambda: self.view.select_category("Dessert"))
-
-
-        # Confirm payment
+        # Confirm payment button
         self.view.confirm_btn.clicked.connect(self.confirm_payment)
 
-        # Each product card click handled dynamically
-
     # ------------------------------------------------------------------
-    # LOAD PRODUCT LIST (dummy for now)
+    # LOAD PRODUCTS INTO GRID
     # ------------------------------------------------------------------
     def load_products(self):
-        for card in self.view.product_cards:
+        row, col = 0, 0
+
+        for product in self.product_repo.getAllProducts():
+            # Create product card
+            card = self.view.create_product_card(product.name, product.price, product.imgPath, product.category)
+
+            # Attach click event
             card.mousePressEvent = lambda e, c=card: self.add_product_to_order(c)
 
+            # Store reference
+            self.view.product_cards.append(card)
+
+            # Display card in grid layout
+            self.view.scroll_layout.addWidget(card, row, col)
+
+            col += 1
+            if col == 4:
+                col = 0
+                row += 1
+
     # ------------------------------------------------------------------
-    # ADD PRODUCT TO ORDER OVERVIEW
+    # ADD PRODUCT TO ORDER LIST
     # ------------------------------------------------------------------
     def add_product_to_order(self, card):
         name = card.product_name
         price = card.product_price
 
+        # If product already exists in order → increase quantity
         for item in self.view.order_items:
             if item["name"] == name:
                 item["qty"] += 1
@@ -57,13 +79,17 @@ class TransactionController:
                 self.view.update_totals()
                 return 
 
+        # Otherwise add new item to order
         self.view.append_order_item(name, price)
         self.view.update_totals()
-    
+
+    # ------------------------------------------------------------------
+    # REMOVE PRODUCT FROM ORDER LIST
+    # ------------------------------------------------------------------
     def remove_product_from_order(self, card):
         name = card.product_name
 
-    # Cari item pertama yang namanya sama
+        # Find and remove matching item
         for item in self.view.order_items:
             if item["name"] == name:
                 self.view.delete_order_item(item)
@@ -72,24 +98,19 @@ class TransactionController:
         self.view.update_totals()
 
     # ------------------------------------------------------------------
-    # UPDATE TOTALS
-    # ------------------------------------------------------------------
-    
-
-    # ------------------------------------------------------------------
-    # PAYMENT SELECTION
+    # PAYMENT METHOD SELECTION
     # ------------------------------------------------------------------
     def select_payment(self, method):
         self.view.payment_method = method
 
     # ------------------------------------------------------------------
-    # CLEAR MEMBER
+    # CLEAR MEMBER DATA
     # ------------------------------------------------------------------
     def clear_member(self):
         self.view.member_label.setText("Member: -")
 
     # ------------------------------------------------------------------
-    # CONFIRM PAYMENT (SAVE TO DB)
+    # CONFIRM PAYMENT & SAVE TRANSACTION
     # ------------------------------------------------------------------
     def confirm_payment(self):
         if len(self.view.order_items) == 0:
@@ -99,10 +120,14 @@ class TransactionController:
         products = []
         total_payment = 0
 
+        # Convert order items to productID list and calculate total
         for item in self.view.order_items:
-            products.append(item["name"])
+            for i in range(item["qty"]):
+                products.append(self.product_repo.getProductByName(item["name"]).productID)
+
             total_payment += item["price"] * item["qty"]
 
+        # Create transaction record
         transaction = Transaction(
             transactionID=None,
             cashierID=1,
@@ -114,16 +139,77 @@ class TransactionController:
             date=datetime.now()
         )
 
-        self.repo.insertTransaction(transaction)
+        self.transaction_repo.insertTransaction(transaction)
         print("Transaksi berhasil disimpan!")
 
+        # Reset order UI
         self.view.reset_order()
-        self.update_totals()
+        self.view.update_totals()
 
     # ------------------------------------------------------------------
-    # LOAD EXISTING ORDERS (OPTIONAL)
+    # LOAD PREVIOUS TRANSACTIONS (OPTIONAL)
     # ------------------------------------------------------------------
     def load_existing_orders(self):
         pass
+
+    # ------------------------------------------------------------------
+    # INSERT DEMO PRODUCTS
+    # ------------------------------------------------------------------
+    def createProductDummyData(self):
+        products = [
+            Product(None, "Espresso", "Minuman", 20000, 50, "img/Pokeball.webp"),
+            Product(None, "Cappuccino", "Minuman", 25000, 40, "img/Pokeball.webp"),
+            Product(None, "Latte", "Minuman", 30000, 30, "img/Pokeball.webp"),
+            Product(None, "Cheesecake", "Dessert", 40000, 20, "img/Pokeball.webp"),
+            Product(None, "Croissant", "Pastry", 15000, 60, "img/Pokeball.webp"),
+            Product(None, "Sandwich", "Food", 35000, 25, "img/Pokeball.webp"),
+        ]
+
+        for product in products:
+            self.product_repo.createProduct(product)
+    
+    def load_categories(self):
+        # clear existing buttons except 'All'
+        self.view.category_buttons.clear()
+
+        # --- Button "All" ---
+        btn_all = self.view.create_category_button("All")
+        btn_all.clicked.connect(lambda _, c="All": self.filter_products_and_select(c))
+        self.view.category_buttons.append(btn_all)
+        self.view.category_buttons_layout.addWidget(btn_all)
+
+        # unique categories dari ALL products
+        categories = sorted({p.category for p in self.product_repo.getAllProducts()})
+
+        # --- dynamic category buttons ---
+        for category in categories:
+            btn = self.view.create_category_button(category)
+            btn.clicked.connect(lambda _, c=category: self.filter_products_and_select(c))
+
+            self.view.category_buttons.append(btn)
+            self.view.category_buttons_layout.addWidget(btn)
+
+    def filter_products_and_select(self, category):
+        self.view.select_category(category)
+        self.view.filter_products(category)
+
+    def apply_filter(self):
+        keyword = self.view.search_box.text().lower()
+        selected_category = None
+
+        # Cari kategori yang sedang aktif (checked)
+        for btn in self.view.category_buttons:
+            if btn.isChecked():
+                selected_category = btn.text()
+                break
+
+        # Render ulang produk
+        self.view.filter_products_advanced(selected_category, keyword)
+
+    
+
+        
+
+
 
 
