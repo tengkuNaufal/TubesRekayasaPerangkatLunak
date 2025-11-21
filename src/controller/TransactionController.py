@@ -2,16 +2,22 @@
 from datetime import datetime
 from model.TransactionModel import Transaction, TransactionRepository
 from model.ProductModel import Product, ProductRepository
+from model.PromoModel import Promo, DiscountPromo, BuyXGetYPromo, PromoRepository
 
 class TransactionController:
     def __init__(self, view):
         self.view = view
         self.transaction_repo = TransactionRepository()
         self.product_repo = ProductRepository()
+        self.promo_repo = PromoRepository()
+        self.active_transaction_promo = None
 
         # Initialize dummy products if database is empty
         if self.product_repo.countProducts() == 0:
             self.createProductDummyData()
+
+        if self.promo_repo.countPromos() == 0:
+            self.createPromoDummyData()
 
         # Setup UI bindings and load data
         
@@ -70,18 +76,49 @@ class TransactionController:
     def add_product_to_order(self, card):
         name = card.product_name
         price = card.product_price
+        product = self.product_repo.getProductByName(name)
 
-        # If product already exists in order → increase quantity
+        # Jika belum ada promo transaksi, cek apakah produk pertama punya promo
+        if len(self.view.order_items) == 0:
+            self.active_transaction_promo = self.getApplicablePromo(product.productID)
+
+        
+        promo = self.active_transaction_promo
+
+
+        # ===========================
+        # 1. DISCOUNT PROMO
+        # ===========================
+        if promo and promo.promoType == "DISCOUNT" and \
+            promo.targetProductID == product.productID and \
+            promo.isValid():
+            final_price = promo.applyPromo(price)
+        else:
+            final_price = price
+
+
+        # ===========================
+        # Jika item sudah ada → tambah qty
+        # ===========================
         for item in self.view.order_items:
             if item["name"] == name:
                 item["qty"] += 1
+
+                # BUY X GET Y check
+                if promo and promo.promoType == "BUY_X_GET_Y" and promo.buyProductID == product.productID and promo.isValid():
+                    bonus = promo.applyPromo(item["qty"])
+                    item["free_qty"] = bonus
+
+
                 item["qty_label"].setText(str(item["qty"]))
                 self.view.update_totals()
-                return 
+                return
 
-        # Otherwise add new item to order
-        self.view.append_order_item(name, price)
+        product_promo = self.getApplicablePromo(product.productID)
+        self.view.append_order_item(name, final_price, product_promo)
+
         self.view.update_totals()
+
 
     # ------------------------------------------------------------------
     # REMOVE PRODUCT FROM ORDER LIST
@@ -95,7 +132,9 @@ class TransactionController:
                 self.view.delete_order_item(item)
                 break
 
+        self.update_transaction_promo()
         self.view.update_totals()
+
 
     # ------------------------------------------------------------------
     # PAYMENT METHOD SELECTION
@@ -133,11 +172,12 @@ class TransactionController:
             cashierID=1,
             memberID=None,
             listProduct=products,
-            promoID=None,
+            promoID=self.active_transaction_promo.promoID if self.active_transaction_promo else None,
             paymentMethod=self.view.payment_method,
             totalPayment=total_payment,
             date=datetime.now()
         )
+        self.active_transaction_promo = None
 
         self.transaction_repo.insertTransaction(transaction)
         print("Transaksi berhasil disimpan!")
@@ -205,6 +245,55 @@ class TransactionController:
 
         # Render ulang produk
         self.view.filter_products_advanced(selected_category, keyword)
+
+    def createPromoDummyData(self):
+        promo_repo = PromoRepository()
+
+        promo1 = DiscountPromo(
+            promoID=None,
+            name="Diskon 20% Minuman",
+            startDate="2025-11-01",
+            endDate="2025-12-31",
+            isActive=1,
+            discountType="PERCENT",
+            discountValue=20.0,
+            targetProductID= 2
+        )
+
+        promo2 = BuyXGetYPromo(
+            promoID=None,
+            name="Beli 2 Gratis 1 Croissant",
+            startDate="2025-11-01",
+            endDate="2025-12-31",
+            isActive=1,
+            buyQty=2,
+            freeQty=1,
+            buyProductID=4,
+            freeProductID=4
+        )
+
+        promo_repo.createPromo(promo1)
+        promo_repo.createPromo(promo2)
+
+    def getApplicablePromo(self, productID):
+        promos = self.promo_repo.getAllPromos()
+        for promo in promos:
+            if promo.promoType == "DISCOUNT" and promo.targetProductID == productID:
+                return promo
+            if promo.promoType == "BUY_X_GET_Y" and promo.buyProductID == productID:
+                return promo
+        return None
+
+    def update_transaction_promo(self):
+        """Promo harus mengikuti item pertama dalam order overview"""
+        if len(self.view.order_items) == 0:
+            self.active_transaction_promo = None
+            return
+
+        first_item = self.view.order_items[0]
+        product = self.product_repo.getProductByName(first_item["name"])
+        self.active_transaction_promo = self.getApplicablePromo(product.productID)
+
 
     
 

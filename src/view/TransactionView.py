@@ -123,21 +123,43 @@ class TransactionView(QWidget):
         return card
 
     # =============================== ORDER ITEM ===============================
-    def append_order_item(self, name, price):
-        row = QFrame(); layout = QHBoxLayout(row)
+    def append_order_item(self, name, price, product_promo=None):
+        row = QFrame()
+        layout = QHBoxLayout(row)
+
         qty_label = QLabel("1")
         del_btn = QPushButton("X")
 
-        item = {"frame": row, "name": name, "price": price, "qty": 1, "qty_label": qty_label}
+        # Tampilkan harga tergantung promo
+        if product_promo and product_promo.promoType == "DISCOUNT" and product_promo.isValid():
+            price_label = QLabel(f"Rp {price:,.0f} (diskon {product_promo.discountType} {product_promo.discountValue})")
+        elif product_promo and product_promo.promoType == "BUY_X_GET_Y" and product_promo.isValid():
+            price_label = QLabel(f"Rp {price:,.0f} (beli {product_promo.buyQty} gratis {product_promo.freeQty})")
+        else:
+            price_label = QLabel(f"Rp {price:,.0f}")
+
+        item = {
+            "frame": row,
+            "name": name,
+            "price": price,
+            "qty": 1,
+            "qty_label": qty_label,
+            "promo": product_promo,
+            "free_qty": 0,
+            "price_label": price_label
+        }
+
         self.order_items.append(item)
 
         del_btn.clicked.connect(lambda _, it=item: self.delete_order_item(it))
 
         layout.addWidget(QLabel(name))
+        layout.addWidget(price_label)
         layout.addWidget(qty_label)
         layout.addWidget(del_btn)
 
         self.order_layout.addWidget(row)
+
 
     def reset_order(self):
         for item in self.order_items:
@@ -165,11 +187,22 @@ class TransactionView(QWidget):
     
     def update_totals(self):
         subtotal = 0
+
         for item in self.order_items:
-            subtotal += item["price"] * item["qty"]
+            qty_paid = item["qty"]
+
+            # BUY X GET Y → kurangi gratisannya
+            if item["promo"] and item["promo"].promoType == "BUY_X_GET_Y":
+                qty_paid -= item["free_qty"]
+
+            if qty_paid < 0:
+                qty_paid = 0
+
+            subtotal += item["price"] * qty_paid
 
         self.subtotal_label.setText(f"Subtotal    Rp {subtotal:,.0f}")
         self.total_amount_label.setText(f"Rp {subtotal:,.0f}")
+
 
     def filter_products(self, category):
         for i in reversed(range(self.scroll_layout.count())):
