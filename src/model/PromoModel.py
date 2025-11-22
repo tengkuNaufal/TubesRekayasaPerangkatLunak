@@ -1,5 +1,5 @@
 import sqlite3
-from model.database import getConnection
+from model.Database import getConnection
 from datetime import datetime
 
 
@@ -112,12 +112,9 @@ class BuyXGetYPromo(Promo):
 # ============================================================
 class PromoRepository:
     def __init__(self):
-        self.conn = getConnection()
+        self.conn = sqlite3.connect(getConnection())
         self.c = self.conn.cursor()
         self.createTable()
-
-    def get_connection(self):
-        return getConnection()
 
     def createTable(self):
         self.c.execute("""
@@ -142,15 +139,15 @@ class PromoRepository:
             )
         """)
         self.conn.commit()
+        
+    def close(self):
+        self.conn.close()
 
     # =========================================================
     # INSERT
     # =========================================================
     def createPromo(self, promo: Promo):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             INSERT INTO promo (
                 name, promoType, startDate, endDate, isActive,
                 discountType, discountValue, targetProductID, 
@@ -172,9 +169,8 @@ class PromoRepository:
             promo.freeProductID
         ))
 
-        promo_id = cursor.lastrowid
-        conn.commit()
-        conn.close()
+        promo_id = self.c.lastrowid
+        self.conn.commit()
         return promo_id
 
     # =========================================================
@@ -206,15 +202,11 @@ class PromoRepository:
     # GET by ID
     # =========================================================
     def getPromoByID(self, promoID):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             SELECT * FROM promo WHERE promoID = ?
         """, (promoID,))
 
-        row = cursor.fetchone()
-        conn.close()
+        row = self.c.fetchone()
 
         return self._row_to_promo(row)
 
@@ -222,12 +214,8 @@ class PromoRepository:
     # GET all promos
     # =========================================================
     def getAllPromos(self):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT * FROM promo")
-        rows = cursor.fetchall()
-        conn.close()
+        self.c.execute("SELECT * FROM promo")
+        rows = self.c.fetchall()
 
         return [self._row_to_promo(row) for row in rows]
 
@@ -235,41 +223,29 @@ class PromoRepository:
     # UPDATE
     # =========================================================
     def updatePromo(self, promoID, **kwargs):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-
         set_clause = ", ".join(f"{key} = ?" for key in kwargs.keys())
         values = list(kwargs.values())
         values.append(promoID)
 
-        cursor.execute(f"""
+        self.c.execute(f"""
             UPDATE promo SET {set_clause} WHERE promoID = ?
         """, values)
 
-        conn.commit()
-        conn.close()
+        self.conn.commit()
 
     # =========================================================
     # DELETE
     # =========================================================
     def deletePromo(self, promoID):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("DELETE FROM promo WHERE promoID = ?", (promoID,))
-        conn.commit()
-        conn.close()
+        self.c.execute("DELETE FROM promo WHERE promoID = ?", (promoID,))
+        self.conn.commit()
 
     # =========================================================
     # COUNT
     # =========================================================
     def countPromos(self):
-        conn = self.get_connection()
-        cursor = conn.cursor()
+        self.c.execute("SELECT COUNT(*) FROM promo")
+        count = self.c.fetchone()[0]
 
-        cursor.execute("SELECT COUNT(*) FROM promo")
-        count = cursor.fetchone()[0]
-
-        conn.close()
         return count
 

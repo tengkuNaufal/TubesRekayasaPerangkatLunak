@@ -19,14 +19,11 @@ class ProductRepository:
     # DB Connection
     # ------------------------------
     def __init__(self):
-        self.conn = getConnection()
+        self.conn = sqlite3.connect(getConnection())
         self.c = self.conn.cursor()
         self.createTable()
 
     # Helper untuk koneksi baru
-    def getConnection(self):
-        return getConnection()
-
     def createTable(self):
         self.c.execute("""
             CREATE TABLE IF NOT EXISTS product(
@@ -38,7 +35,7 @@ class ProductRepository:
                 imgPath TEXT
             )
         """)
-        self.conn.commit()
+        self.self.conn.commit()
 
     def close(self):
         self.conn.close()
@@ -47,17 +44,13 @@ class ProductRepository:
     # GET product by ID (Q-401)
     # ================================
     def getProductByID(self, productID):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             SELECT productID, name, category, price, stock, imgPath
             FROM product
             WHERE productID = ?
         """, (productID,))
 
-        result = cursor.fetchone()
-        conn.close()
+        result = self.c.fetchone()
 
         return Product(*result) if result else None
 
@@ -65,17 +58,13 @@ class ProductRepository:
     # GET product by Name (Q-406)
     # ================================
     def getProductByName(self, name):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             SELECT productID, name, category, price, stock, imgPath
             FROM product
             WHERE name = ?
         """, (name,))
 
-        result = cursor.fetchone()
-        conn.close()
+        result = self.c.fetchone()
 
         return Product(*result) if result else None
 
@@ -83,30 +72,22 @@ class ProductRepository:
     # GET All Products
     # ================================
     def getAllProducts(self):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             SELECT productID, name, category, price, stock, imgPath
             FROM product
         """)
 
-        rows = cursor.fetchall()
-        conn.close()
+        rows = self.c.fetchall()
 
         return [Product(*row) for row in rows]
     
     def getAllProductCategories(self):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             SELECT DISTINCT category
             FROM product
         """)
 
-        rows = cursor.fetchall()
-        conn.close()
+        rows = self.c.fetchall()
 
         return [row[0] for row in rows]
 
@@ -114,17 +95,13 @@ class ProductRepository:
     # INSERT New Product (Q-411)
     # ================================
     def createProduct(self, product: Product):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             INSERT INTO product (name, category, price, stock, imgPath)
             VALUES (?, ?, ?, ?, ?)
         """, (product.name, product.category, product.price, product.stock, product.imgPath))
 
-        product_id = cursor.lastrowid  # SQLite standard way
-        conn.commit()
-        conn.close()
+        product_id = self.c.lastrowid  # SQLite standard way
+        self.conn.commit()
 
         return product_id
 
@@ -132,56 +109,33 @@ class ProductRepository:
     # UPDATE Fields
     # ================================
     def updateName(self, productID, name):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("UPDATE product SET name = ? WHERE productID = ?", (name, productID))
-        conn.commit()
-        conn.close()
+        self.c.execute("UPDATE product SET name = ? WHERE productID = ?", (name, productID))
+        self.conn.commit()
 
     def updateCategory(self, productID, category):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("UPDATE product SET category = ? WHERE productID = ?", (category, productID))
-        conn.commit()
-        conn.close()
+        self.c.execute("UPDATE product SET category = ? WHERE productID = ?", (category, productID))
+        self.conn.commit()
 
     def updatePrice(self, productID, price):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("UPDATE product SET price = ? WHERE productID = ?", (price, productID))
-        conn.commit()
-        conn.close()
+        self.c.execute("UPDATE product SET price = ? WHERE productID = ?", (price, productID))
+        self.conn.commit()
 
     def updateStock(self, productID, stock):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("UPDATE product SET stock = ? WHERE productID = ?", (stock, productID))
-        conn.commit()
-        conn.close()
+        self.c.execute("UPDATE product SET stock = ? WHERE productID = ?", (stock, productID))
+        self.conn.commit()
 
     # ================================
     # DELETE Product
     # ================================
     def deleteProduct(self, productID):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("DELETE FROM product WHERE productID = ?", (productID,))
-        conn.commit()
-        conn.close()
+        self.c.execute("DELETE FROM product WHERE productID = ?", (productID,))
+        self.conn.commit()
 
     # ================================
     # UPDATE Multiple Fields
     # ================================
     def updateProduct(self, productID, name=None, category=None, price=None, stock=None, imgPath=None):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             UPDATE product
             SET name = COALESCE(?, name),
                 category = COALESCE(?, category),
@@ -191,37 +145,28 @@ class ProductRepository:
             WHERE productID = ?
         """, (name, category, price, stock, imgPath, productID))
 
-        conn.commit()
-        conn.close()
+        self.conn.commit()
 
     # ================================
     # Check Exists
     # ================================
     def productExists(self, productID):
-        conn = self.getConnection()
-        cursor = conn.cursor()
+        self.c.execute("SELECT 1 FROM product WHERE productID = ?", (productID,))
+        exists = self.c.fetchone() is not None
 
-        cursor.execute("SELECT 1 FROM product WHERE productID = ?", (productID,))
-        exists = cursor.fetchone() is not None
-
-        conn.close()
         return exists
 
     # ================================
     # Search by keyword
     # ================================
     def searchProducts(self, keyword):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             SELECT productID, name, category, price, stock, imgPath
             FROM product
             WHERE name LIKE ? OR category LIKE ?
         """, (f"%{keyword}%", f"%{keyword}%"))
 
-        rows = cursor.fetchall()
-        conn.close()
+        rows = self.c.fetchall()
 
         return [Product(*row) for row in rows]
 
@@ -229,17 +174,13 @@ class ProductRepository:
     # Get by Category
     # ================================
     def getProductsByCategory(self, category):
-        conn = self.getConnection()
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             SELECT productID, name, category, price, stock, imgPath
             FROM product
             WHERE category = ?
         """, (category,))
 
-        rows = cursor.fetchall()
-        conn.close()
+        rows = self.c.fetchall()
 
         return [Product(*row) for row in rows]
 
@@ -247,24 +188,16 @@ class ProductRepository:
     # Count Products
     # ================================
     def countProducts(self):
-        conn = self.getConnection()
-        cursor = conn.cursor()
+        self.c.execute("SELECT COUNT(*) FROM product")
+        count = self.c.fetchone()[0]
 
-        cursor.execute("SELECT COUNT(*) FROM product")
-        count = cursor.fetchone()[0]
-
-        conn.close()
         return count
 
     # ================================
     # Set Image Path
     # ================================
     def setImagePath(self, productID, imgPath):
-        conn = self.getConnection()
-        cursor = conn.cursor()
+        self.c.execute("UPDATE product SET imgPath = ? WHERE productID = ?", (imgPath, productID))
 
-        cursor.execute("UPDATE product SET imgPath = ? WHERE productID = ?", (imgPath, productID))
-
-        conn.commit()
-        conn.close()
+        self.conn.commit()
 
