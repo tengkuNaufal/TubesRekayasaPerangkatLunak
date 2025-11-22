@@ -93,7 +93,7 @@ class BuyXGetYPromo(Promo):
         isActive=1, buyQty=None, freeQty=None, buyProductID=None, freeProductID=None
     ):
         super().__init__(
-            promoID, name, "BUY_X_GET_Y", startDate, endDate, isActive,
+            promoID, name, "buyXGetY", startDate, endDate, isActive,
             buyQty=buyQty, freeQty=freeQty, buyProductID=buyProductID, freeProductID=freeProductID
         )
 
@@ -102,10 +102,10 @@ class BuyXGetYPromo(Promo):
             return 0
 
         # Group size = X + Y (contoh: 2 + 1 = 3)
-        group_size = self.buyQty + self.freeQty
+        groupSize = self.buyQty + self.freeQty
 
-        # Bonus = 1 free tiap group_size pembelian
-        return paidQty // group_size
+        # Bonus = 1 free tiap groupSize pembelian
+        return paidQty // groupSize
     
 # ============================================================
 # REPOSITORY: PromoRepository
@@ -169,14 +169,14 @@ class PromoRepository:
             promo.freeProductID
         ))
 
-        promo_id = self.c.lastrowid
+        promoID = self.c.lastrowid
         self.conn.commit()
-        return promo_id
+        return promoID
 
     # =========================================================
     # Convert DB row → correct subclass
     # =========================================================
-    def _row_to_promo(self, row):
+    def _rowToPromo(self, row):
         if not row:
             return None
 
@@ -190,7 +190,7 @@ class PromoRepository:
                 discountType, discountValue, targetProductID
             )
 
-        if promoType == "BUY_X_GET_Y":
+        if promoType == "buyXGetY":
             return BuyXGetYPromo(
                 promoID, name, startDate, endDate, isActive,
                 buyQty, freeQty, buyProductID, freeProductID
@@ -208,7 +208,7 @@ class PromoRepository:
 
         row = self.c.fetchone()
 
-        return self._row_to_promo(row)
+        return self._rowToPromo(row)
 
     # =========================================================
     # GET all promos
@@ -217,18 +217,18 @@ class PromoRepository:
         self.c.execute("SELECT * FROM promo")
         rows = self.c.fetchall()
 
-        return [self._row_to_promo(row) for row in rows]
+        return [self._rowToPromo(row) for row in rows]
 
     # =========================================================
     # UPDATE
     # =========================================================
     def updatePromo(self, promoID, **kwargs):
-        set_clause = ", ".join(f"{key} = ?" for key in kwargs.keys())
+        setClause = ", ".join(f"{key} = ?" for key in kwargs.keys())
         values = list(kwargs.values())
         values.append(promoID)
 
         self.c.execute(f"""
-            UPDATE promo SET {set_clause} WHERE promoID = ?
+            UPDATE promo SET {setClause} WHERE promoID = ?
         """, values)
 
         self.conn.commit()
