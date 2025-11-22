@@ -1,5 +1,5 @@
 import sqlite3
-from model.Database import getConnection
+from model.db import getConnection
 from datetime import datetime
 import json
 from typing import List 
