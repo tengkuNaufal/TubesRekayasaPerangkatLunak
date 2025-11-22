@@ -1,5 +1,5 @@
 import sqlite3
-from model.database import getConnection
+from model.Database import getConnection
 
 class Product:
     # ------------------------------
@@ -24,7 +24,7 @@ class ProductRepository:
         self.createTable()
 
     # Helper untuk koneksi baru
-    def get_connection(self):
+    def getConnection(self):
         return getConnection()
 
     def createTable(self):
@@ -47,7 +47,7 @@ class ProductRepository:
     # GET product by ID (Q-401)
     # ================================
     def getProductByID(self, productID):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -65,7 +65,7 @@ class ProductRepository:
     # GET product by Name (Q-406)
     # ================================
     def getProductByName(self, name):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -83,7 +83,7 @@ class ProductRepository:
     # GET All Products
     # ================================
     def getAllProducts(self):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -97,7 +97,7 @@ class ProductRepository:
         return [Product(*row) for row in rows]
     
     def getAllProductCategories(self):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -114,7 +114,7 @@ class ProductRepository:
     # INSERT New Product (Q-411)
     # ================================
     def createProduct(self, product: Product):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -132,7 +132,7 @@ class ProductRepository:
     # UPDATE Fields
     # ================================
     def updateName(self, productID, name):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("UPDATE product SET name = ? WHERE productID = ?", (name, productID))
@@ -140,7 +140,7 @@ class ProductRepository:
         conn.close()
 
     def updateCategory(self, productID, category):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("UPDATE product SET category = ? WHERE productID = ?", (category, productID))
@@ -148,7 +148,7 @@ class ProductRepository:
         conn.close()
 
     def updatePrice(self, productID, price):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("UPDATE product SET price = ? WHERE productID = ?", (price, productID))
@@ -156,7 +156,7 @@ class ProductRepository:
         conn.close()
 
     def updateStock(self, productID, stock):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("UPDATE product SET stock = ? WHERE productID = ?", (stock, productID))
@@ -167,7 +167,7 @@ class ProductRepository:
     # DELETE Product
     # ================================
     def deleteProduct(self, productID):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("DELETE FROM product WHERE productID = ?", (productID,))
@@ -178,7 +178,7 @@ class ProductRepository:
     # UPDATE Multiple Fields
     # ================================
     def updateProduct(self, productID, name=None, category=None, price=None, stock=None, imgPath=None):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -198,7 +198,7 @@ class ProductRepository:
     # Check Exists
     # ================================
     def productExists(self, productID):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("SELECT 1 FROM product WHERE productID = ?", (productID,))
@@ -211,7 +211,7 @@ class ProductRepository:
     # Search by keyword
     # ================================
     def searchProducts(self, keyword):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -229,7 +229,7 @@ class ProductRepository:
     # Get by Category
     # ================================
     def getProductsByCategory(self, category):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -247,7 +247,7 @@ class ProductRepository:
     # Count Products
     # ================================
     def countProducts(self):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("SELECT COUNT(*) FROM product")
@@ -260,7 +260,7 @@ class ProductRepository:
     # Set Image Path
     # ================================
     def setImagePath(self, productID, imgPath):
-        conn = self.get_connection()
+        conn = self.getConnection()
         cursor = conn.cursor()
 
         cursor.execute("UPDATE product SET imgPath = ? WHERE productID = ?", (imgPath, productID))
