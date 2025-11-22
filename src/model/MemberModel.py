@@ -3,10 +3,22 @@ from model.Database import getConnection
 
 class Member :
     # ========== Inisialisasi ===========
-    def InitDB():
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-        cursor.execute('''
+    def __init__(self, id, name, point, phoneNumber):
+        self._id = id
+        self._name = name
+        self._point = point
+        self._phoneNumber = phoneNumber
+        
+        
+class MemberRepository:
+    # ========= Konstruktor ========
+    def __init__(self):
+        self.conn = sqlite3.connect(getConnection())
+        self.c = self.conn.cursor()
+        self.createTable()
+        
+    def createTable(self):
+        self.c.execute('''
             CREATE TABLE IF NOT EXISTS members (
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -14,16 +26,10 @@ class Member :
                 phone_number TEXT NOT NULL
             )
         ''')
-        conn.commit()
-        conn.close()
-    def Connect():
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-    def __init__(self, id, name, point, phoneNumber):
-        self._id = id
-        self._name = name
-        self._point = point
-        self._phoneNumber = phoneNumber
+        self.conn.commit()
+        
+    def close(self):
+        self.conn.close()
 
     # ========= Selektor ========
     def getID(self):
@@ -67,46 +73,41 @@ class Member :
             "Point": self._point
         }
     
-    def save_state(self):
+    def saveState(self):
         """
         Fungsi untuk menyimpan kondisi (state) terkini objek ke database.
         Setara dengan SQL: UPDATE
         """
-        conn = sqlite3.connect(DB_NAME)
-        cursor = conn.cursor()
-        
         try:
             # Kita update SEMUA kolom berdasarkan data yang ada di memori saat ini
-            cursor.execute('''
+            self.c.execute('''
                 UPDATE members 
                 SET name = ?, phone_number = ?, point = ?
                 WHERE member_id = ?
             ''', (self._name, self._phoneNumber, self._point, self._id))
             
-            if cursor.rowcount == 0:
+            if self.c.rowcount == 0:
                 print("Info: Tidak ada data yang diupdate (Mungkin ID member belum terdaftar/add_member dulu).")
             else:
-                conn.commit()
+                self.conn.commit()
                 print("Sukses: Data member berhasil disimpan (State Updated).")
                 
         except Exception as e:
             print(f"Gagal menyimpan state: {e}")
         finally:
-            conn.close()
+            self.conn.close()
     def add_member(self):
         """
         Fungsi untuk mendaftarkan member baru ke database.
         Setara dengan SQL: INSERT
         """
-        Member.Connect()
-        
         try:
-            cursor.execute('''
+            self.c.execute('''
                 INSERT INTO members (member_id, name, phone_number, point)
                 VALUES (?, ?, ?, ?)
             ''', (self._id, self._name, self._phoneNumber, self._point))
             
-            conn.commit()
+            self.conn.commit()
             print(f"Sukses: Member {self.name} berhasil ditambahkan ke database.")
             return True
             
@@ -118,4 +119,4 @@ class Member :
             print(f"Terjadi kesalahan: {e}")
             return False
         finally:
-            conn.close()
+            self.conn.close()
