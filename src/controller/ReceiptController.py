@@ -47,7 +47,7 @@ def generate_struk_html(transaction, product_repo, member_name=""):
         </script>
     </head>
     <body>
-        <h2 style="text-align:center;">TOKO ABC</h2>
+        <h2 style="text-align:center;">CAFE NAUFAL</h2>
         <p>Member: {member_name if member_name else '-'}</p>
         <p>Tanggal: {transaction.date.strftime('%d-%m-%Y %H:%M:%S')}</p>
         <table>
