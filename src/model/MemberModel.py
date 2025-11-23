@@ -4,10 +4,10 @@ from model.Database import getConnection
 class Member :
     # ========== Inisialisasi ===========
     def __init__(self, id, name, point, phoneNumber):
-        self._id = id
-        self._name = name
-        self._point = point
-        self._phoneNumber = phoneNumber
+        self.id = id
+        self.name = name
+        self.point = point
+        self.phoneNumber = phoneNumber
         
         
 class MemberRepository:
@@ -33,44 +33,44 @@ class MemberRepository:
 
     # ========= Selektor ========
     def getID(self):
-        return self._id
+        return self.id
     def getName(self):
-        return self._name
+        return self.name
     def getPoint(self):
-        return self._point
+        return self.point
     def getPhoneNumber(self):
-        return self._phoneNumber
+        return self.phoneNumber
     
     # ======== Konstruktor =========
     def setID(self, id):
-        self._id = id
+        self.id = id
     def setName(self, name):
-        self._name = name
+        self.name = name
     def setPoint(self, point):
-        self._point = point
+        self.point = point
     def setPhoneNumber(self, phoneNumber):
-        self._phoneNumber = phoneNumber
+        self.phoneNumber = phoneNumber
 
     # ========== Other Functions ===========
     def addPoint(self, pts):
-        self._point += pts
+        self.point += pts
     def redeemPoints(self, amount):
-        if self._point < amount:
+        if self.point < amount:
             return False
         else :
-            self._point -= amount
+            self.point -= amount
             return True
     def updateMemberInfo(self, name=None, phoneNumber=None):
         if name :
-            self._name = name
+            self.name = name
         if phoneNumber :
-            self._phoneNumber = phoneNumber
+            self.phoneNumber = phoneNumber
     def getMemberInfo(self):
         return {
-            "ID": self._id,
-            "Nama": self._name,
-            "No HP": self._phoneNumber,
-            "Point": self._point
+            "ID": self.id,
+            "Nama": self.name,
+            "No HP": self.phoneNumber,
+            "Point": self.point
         }
     
     def saveState(self):
@@ -84,7 +84,7 @@ class MemberRepository:
                 UPDATE members 
                 SET name = ?, phone_number = ?, point = ?
                 WHERE id = ?
-            ''', (self._name, self._phoneNumber, self._point, self._id))
+            ''', (self.name, self.phoneNumber, self.point, self.id))
             
             if self.c.rowcount == 0:
                 print("Info: Tidak ada data yang diupdate (Mungkin ID member belum terdaftar/add_member dulu).")
@@ -103,17 +103,19 @@ class MemberRepository:
         """
         try:
             self.c.execute('''
-                INSERT INTO members (member_id, name, phone_number, point)
-                VALUES (?, ?, ?, ?)
-            ''', (self._name, self._phoneNumber, self._point))
+                INSERT INTO members (name, phone_number, point)
+                VALUES (?, ?, ?)
+            ''', (self.name, self.phoneNumber, self.point))
             
             self.conn.commit()
-            print(f"Sukses: Member {self.name} berhasil ditambahkan ke database.")
+            
+            # Opsional: Ambil ID yang baru saja dibuat
+            self.id = self.c.lastrowid
+            print(f"Sukses: Member {self.name} berhasil ditambahkan dengan ID {self.id}.")
             return True
             
         except sqlite3.IntegrityError:
-            # Error ini muncul jika ID member sudah ada
-            print(f"Gagal: Member dengan ID {self._id} sudah ada.")
+            print(f"Gagal: Terjadi duplikasi data.")
             return False
         except Exception as e:
             print(f"Terjadi kesalahan: {e}")

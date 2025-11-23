@@ -1,136 +1,156 @@
 from tkinter import messagebox
 import sqlite3
 from model.Database import getConnection
-from model.MemberModel import Member
+from model.MemberModel import Member, MemberRepository
 
 class MemberController:
     def __init__(self, view):
         self.view = view
         
+        # Binding Tombol
         self.view.btn_save.config(command=self.add_member)
         self.view.btn_update.config(command=self.update_member)
+        self.view.btn_cari.config(command=self.search_member)
+        self.view.btn_clear.config(command=self.view.clear_form)
         self.view.btn_add_poin.config(command=self.add_poin)
         self.view.btn_redeem_poin.config(command=self.redeem_poin)
-        self.view.btn_clear.config(command=self.view.clear_form)
         
-        # Hubungkan Tombol Cari
-        self.view.btn_cari.config(command=self.search_member)
-
         self.view.tree.bind("<<TreeviewSelect>>", self.on_select_item)
+        
+        # Init DB (Panggil dummy repo untuk create table jika belum ada)
+        repo = MemberRepository()
+        repo.close()
+        
         self.refresh_table()
 
     def refresh_table(self):
         conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
-        cursor.execute("SELECT id, name, phone_number, point FROM members")
-        rows = cursor.fetchall()
-        conn.close()
-        self.view.set_table_data(rows)
+        try:
+            cursor.execute("SELECT id, name, phone_number, point FROM members")
+            rows = cursor.fetchall()
+            self.view.set_table_data(rows)
+        except Exception as e:
+            print("Error table:", e)
+        finally:
+            conn.close()
 
-    # --- FUNGSI BARU: CARI MEMBER ---
-    def search_member(self):
-        id_input = self.view.var_id.get()
+    def _prepare_repo(self, m_obj):
+        """
+        Menyalin data dari Member (Data) ke MemberRepository (Logika)
+        agar repository bisa bekerja.
+        """
+        repo = MemberRepository()
         
-        if not id_input.isdigit():
-            messagebox.showwarning("Error", "Masukkan angka ID terlebih dahulu!")
-            return
-
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM members WHERE id = ?", (id_input,))
-        row = cursor.fetchone()
-        conn.close()
-
-        if row:
-            # Row: (0:id, 1:name, 2:phone, 3:point) -> sesuaikan urutan kolom DB Anda
-            # Asumsi urutan DB MemberModel: id, name, point, phone_number
-            # Cek MemberModel.InitDB untuk urutan pastinya. 
-            # Kalau di InitDB: name, point, phone_number
-            # Maka select * biasanya: id, name, point, phone_number
-            
-            self.view.var_name.set(row[1])
-            # Cek posisi kolom, kalau point index 2, phone index 3:
-            self.view.var_phone.set(row[3]) 
-            messagebox.showinfo("Ditemukan", f"Data Member ID {id_input} dimuat.")
-        else:
-            messagebox.showerror("Tidak Ditemukan", f"Member dengan ID {id_input} tidak ada.")
-            self.view.var_name.set("")
-            self.view.var_phone.set("")
+        # PERBAIKAN DI SINI: Akses atribut langsung, bukan pakai getID()
+        # Kita set versi biasa (.name) dan versi underscore (._name) 
+        # untuk jaga-jaga karena model Anda tidak konsisten.
+        
+        repo.id = m_obj.id
+        repo._id = m_obj.id  # Jaga-jaga
+        
+        repo.name = m_obj.name
+        repo._name = m_obj.name
+        
+        repo.phoneNumber = m_obj.phoneNumber
+        repo._phoneNumber = m_obj.phoneNumber
+        
+        repo.point = m_obj.point
+        repo._point = m_obj.point
+        
+        return repo
 
     def add_member(self):
-        # Logika Add Member tetap sama (ID Otomatis), mengabaikan input ID
-        data = self.view.get_form_data()
-        
+        data = self.view.get_data()
         if not data['name'] or not data['phone']:
-            messagebox.showwarning("Validasi", "Nama dan No HP tidak boleh kosong!")
+            messagebox.showwarning("Validasi", "Nama dan No HP harus diisi!")
             return
 
+        # Buat Data Object (Member)
         m = Member(id=None, name=data['name'], point=0, phoneNumber=data['phone'])
         
-        if m.add_member():
-            messagebox.showinfo("Sukses", f"Member tersimpan. ID Baru: {m.getID()}")
+        # Masukkan ke Repository
+        repo = self._prepare_repo(m)
+        
+        if repo.add_member():
+            # Kita tidak bisa menampilkan ID baru karena MemberRepository.add_member() 
+            # milik Anda tidak me-return ID baru (hanya return True).
+            messagebox.showinfo("Sukses", "Member berhasil ditambahkan!")
             self.refresh_table()
             self.view.clear_form()
         else:
-            messagebox.showerror("Gagal", "Gagal menyimpan member.")
+            messagebox.showerror("Gagal", "Gagal menyimpan data.")
+        
+        repo.close()
 
     def update_member(self):
-        data = self.view.get_form_data()
-        
-        # Validasi: ID harus ada angka
-        if not data['id_input'] or not data['id_input'].isdigit():
-            messagebox.showwarning("Error", "Masukkan ID Member yang valid untuk diupdate!")
+        data = self.view.get_data()
+        if not data['id'] or not data['id'].isdigit():
+            messagebox.showwarning("Error", "Pilih Member dulu!")
             return
             
-        mid = int(data['id_input'])
+        mid = int(data['id'])
         
-        # Cek dulu apakah ID ada di DB
+        # Ambil Poin Lama
+        current_point = 0
         conn = sqlite3.connect(getConnection())
         cur = conn.cursor()
         cur.execute("SELECT point FROM members WHERE id=?", (mid,))
-        res = cur.fetchone()
+        row = cur.fetchone()
         conn.close()
-
-        if not res:
-            messagebox.showerror("Error", "ID Member tidak ditemukan di database!")
-            return
+        if row: current_point = row[0]
         
-        point_lama = res[0]
+        # Update
+        m = Member(mid, data['name'], current_point, data['phone'])
+        repo = self._prepare_repo(m)
         
-        # Update Data
-        m = Member(mid, data['name'], point_lama, data['phone'])
-        m.save_state()
-        
-        messagebox.showinfo("Sukses", f"Info Member ID {mid} berhasil diupdate")
+        repo.saveState() 
         self.refresh_table()
         self.view.clear_form()
+        messagebox.showinfo("Sukses", "Data diupdate")
+        repo.close()
 
-    def on_select_item(self, event):
-        sel = self.view.tree.selection()
-        if sel:
-            vals = self.view.tree.item(sel)['values']
-            # Masukkan ke form agar user bisa langsung lihat ID-nya
-            self.view.var_id.set(vals[0])
-            self.view.var_name.set(vals[1])
-            self.view.var_phone.set(vals[2])
+    def search_member(self):
+        id_input = self.view.var_id.get()
+        if not id_input.isdigit(): return
 
-    def add_poin(self): self._process_poin(lambda m, p: m.addPoint(p))
-    def redeem_poin(self):
-        def logic(m, p):
-            if not m.redeemPoints(p): raise Exception("Poin kurang!")
+        conn = sqlite3.connect(getConnection())
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM members WHERE id=?", (id_input,))
+        row = cur.fetchone()
+        conn.close()
+        
+        if row:
+            self.view.var_name.set(row[1])
+            self.view.var_phone.set(row[3]) # Index 3 = phone_number
+            messagebox.showinfo("Ketemu", f"Member: {row[1]}\nPoin: {row[2]}")
+        else:
+            messagebox.showerror("404", "ID tidak ditemukan")
+
+    # --- TRANSAKSI POIN (LOGIKA DIUBAH TOTAL) ---
+    # Karena logic addPoint/redeemPoints ada di REPOSITORY, bukan di MEMBER.
+    
+    def add_poin(self): 
+        # Kita kirim fungsi lambda yang menerima (repo, amount)
+        self._process_poin(lambda repo, p: repo.addPoint(p))
+
+    def redeem_poin(self): 
+        def logic(repo, p):
+            if not repo.redeemPoints(p): 
+                raise Exception("Poin Kurang!")
         self._process_poin(logic)
 
-    def _process_poin(self, func):
+    def _process_poin(self, logic_func):
         try:
-            # Ambil ID dari input manual, bukan hidden logic
             id_input = self.view.var_id.get()
-            if not id_input.isdigit():
-                messagebox.showwarning("Error", "Masukkan/Pilih ID Member dulu.")
+            if not id_input.isdigit(): 
+                messagebox.showwarning("Error", "Pilih ID dulu")
                 return
-
-            mid = int(id_input)
-            amount = self.view.get_poin_input()
             
+            mid = int(id_input)
+            amt = self.view.get_poin()
+            
+            # 1. Ambil Data dari DB
             conn = sqlite3.connect(getConnection())
             cur = conn.cursor()
             cur.execute("SELECT * FROM members WHERE id=?", (mid,))
@@ -138,13 +158,30 @@ class MemberController:
             conn.close()
             
             if row:
-                # Urutan DB: id, name, point, phone
+                # 2. Buat Data Object Member (Row: id, name, point, phone)
                 m = Member(row[0], row[1], row[2], row[3])
-                func(m, amount)
-                m.save_state()
+                
+                # 3. Siapkan Repository
+                repo = self._prepare_repo(m)
+                
+                # 4. Jalankan Logika PADA REPOSITORY (bukan pada m)
+                logic_func(repo, amt)
+                
+                # 5. Simpan
+                repo.saveState()
+                repo.close()
+                
                 self.refresh_table()
                 messagebox.showinfo("Sukses", "Saldo Poin Berubah")
             else:
-                 messagebox.showerror("Error", "Member tidak ditemukan")
+                messagebox.showerror("Error", "Member tidak ditemukan")
         except Exception as e:
             messagebox.showerror("Gagal", str(e))
+
+    def on_select_item(self, event):
+        sel = self.view.tree.selection()
+        if sel:
+            vals = self.view.tree.item(sel)['values']
+            self.view.var_id.set(vals[0])
+            self.view.var_name.set(vals[1])
+            self.view.var_phone.set(vals[2])
