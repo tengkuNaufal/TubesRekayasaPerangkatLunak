@@ -1,4 +1,3 @@
-# src/model/UserModel.py
 import sqlite3
 from ..database import getConnection
 
