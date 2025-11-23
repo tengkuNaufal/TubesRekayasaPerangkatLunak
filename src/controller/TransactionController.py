@@ -3,7 +3,7 @@ from datetime import datetime
 from src.model.TransactionModel import Transaction, TransactionRepository
 from src.model.ProductModel import Product, ProductRepository
 from src.model.PromoModel import Promo, DiscountPromo, BuyXGetYPromo, PromoRepository
-from src.controller.ReceiptController import print_transaction
+from src.controller.ReceiptController import printTransaction
 
 class TransactionController:
     def __init__(self, view):
@@ -61,7 +61,7 @@ class TransactionController:
             card.mousePressEvent = lambda e, c=card: self.addProductToOrder(c)
 
             # Store reference
-            self.view.productCard.append(card)
+            self.view.productCards.append(card)
 
             # Display card in grid layout
             self.view.scrollLayout.addWidget(card, row, col)
@@ -152,39 +152,39 @@ class TransactionController:
     # ------------------------------------------------------------------
     # CALCULATE TOTAL LOGIC
     # ------------------------------------------------------------------
-    def calculate_total(self):
+    def calculateTotal(self):
         subtotal = 0
-        promo = self.active_transaction_promo
+        promo = self.activeTransactionPromo
 
-        for item in self.view.order_items:
+        for item in self.view.orderItems:
             # Ambil data segar dari ProductRepo untuk harga dasar yang valid
-            product = self.product_repo.getProductByName(item["name"])
-            base_price = product.price
+            product = self.productRepo.getProductByName(item["name"])
+            basePrice = product.price
             qty = item["qty"]
             
-            final_line_price = 0
+            finalLinePrice = 0
 
             # Cek Promo DISCOUNT
             if promo and promo.promoType == "DISCOUNT" and \
                promo.targetProductID == product.productID and promo.isValid():
                 
-                discounted_price = promo.applyPromo(base_price)
-                final_line_price = discounted_price * qty
+                discountedPrice = promo.applyPromo(basePrice)
+                finalLinePrice = discountedPrice * qty
 
             # Cek Promo BUY X GET Y
             elif promo and promo.promoType == "BUY_X_GET_Y" and \
                  promo.buyProductID == product.productID and promo.isValid():
                 
                 # Hitung ulang jumlah barang gratis berdasarkan Qty sekarang
-                free_qty = promo.applyPromo(qty)
-                paid_qty = qty - free_qty
-                final_line_price = base_price * paid_qty
+                freeQty = promo.applyPromo(qty)
+                paidQty = qty - freeQty
+                finalLinePrice = basePrice * paidQty
             
             # Harga Normal
             else:
-                final_line_price = base_price * qty
+                finalLinePrice = basePrice * qty
 
-            subtotal += final_line_price
+            subtotal += finalLinePrice
 
         return subtotal
 
@@ -198,13 +198,13 @@ class TransactionController:
 
         # 1. Buat list product ID
         products = []
-        for item in self.view.order_items:
-            product = self.product_repo.getProductByName(item["name"])
+        for item in self.view.orderItems:
+            product = self.productRepo.getProductByName(item["name"])
             for i in range(item["qty"]):
                 products.append(product.productID)
 
         # 2. Hitung total (Panggil fungsi revisi di atas)
-        total_payment = self.calculate_total()
+        totalPayment = self.calculateTotal()
 
         # 3. Simpan transaksi
         transaction = Transaction(
@@ -218,20 +218,20 @@ class TransactionController:
             date=datetime.now()
         )
 
-        self.active_transaction_promo = None
-        self.transaction_repo.insertTransaction(transaction)
+        self.activeTransactionPromo = None
+        self.transactionRepo.insertTransaction(transaction)
 
         # Ambil transaksi terakhir
-        latest_transaction = self.transaction_repo.getAll()[-1]
+        latestTransaction = self.transactionRepo.getAll()[-1]
 
         # Cetak struk (Struk Controller sekarang sudah menghitung promo sendiri)
-        print_transaction(latest_transaction, self.product_repo)
+        printTransaction(latestTransaction, self.productRepo)
         
         print("Transaksi berhasil disimpan!")
 
         # Reset UI
-        self.view.reset_order()
-        self.view.update_totals()
+        self.view.resetOrder()
+        self.view.updateTotals()
 
 
     # ------------------------------------------------------------------
