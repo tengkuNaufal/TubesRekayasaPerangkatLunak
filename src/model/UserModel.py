@@ -1,5 +1,5 @@
 import sqlite3
-from ..database import getConnection
+from model.Database import getConnection
 
 class User:
     """
