@@ -1,5 +1,5 @@
 import sqlite3
-from model.Database import getConnection
+from model.database import getConnection
 
 class Member :
     # ========== Inisialisasi ===========
@@ -8,7 +8,7 @@ class Member :
         cursor = conn.cursor()
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS members (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
                 point INTEGER DEFAULT 0,
                 phone_number TEXT NOT NULL
@@ -17,8 +17,8 @@ class Member :
         conn.commit()
         conn.close()
     def Connect():
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
+        return sqlite3.connect(getConnection())
+    
     def __init__(self, id, name, point, phoneNumber):
         self._id = id
         self._name = name
@@ -72,7 +72,7 @@ class Member :
         Fungsi untuk menyimpan kondisi (state) terkini objek ke database.
         Setara dengan SQL: UPDATE
         """
-        conn = sqlite3.connect(DB_NAME)
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
         
         try:
@@ -80,7 +80,7 @@ class Member :
             cursor.execute('''
                 UPDATE members 
                 SET name = ?, phone_number = ?, point = ?
-                WHERE member_id = ?
+                WHERE id = ?
             ''', (self._name, self._phoneNumber, self._point, self._id))
             
             if cursor.rowcount == 0:
@@ -98,16 +98,16 @@ class Member :
         Fungsi untuk mendaftarkan member baru ke database.
         Setara dengan SQL: INSERT
         """
-        Member.Connect()
-        
+        conn = Member.Connect()
+        cursor = conn.cursor()
         try:
             cursor.execute('''
-                INSERT INTO members (member_id, name, phone_number, point)
+                INSERT INTO members (name, phone_number, point)
                 VALUES (?, ?, ?, ?)
-            ''', (self._id, self._name, self._phoneNumber, self._point))
+            ''', (self._name, self._phoneNumber, self._point))
             
             conn.commit()
-            print(f"Sukses: Member {self.name} berhasil ditambahkan ke database.")
+            print(f"Sukses: Member {self._name} berhasil ditambahkan ke database.")
             return True
             
         except sqlite3.IntegrityError:

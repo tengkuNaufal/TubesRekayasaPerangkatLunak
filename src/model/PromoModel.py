@@ -1,10 +1,10 @@
 import sqlite3
-from model.Database import getConnection
+from model.database import getConnection
 from datetime import datetime
 
 class Promo:
     def InitDB():
-        conn = sqlite3.connect('CasyncPromo.db')
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
 
         cursor.execute('''
@@ -14,12 +14,18 @@ class Promo:
                 type TEXT NOT NULL,
                 start_date TEXT NOT NULL,
                 end_date TEXT NOT NULL,
-                is_active INTEGER DEFAULT 1
+                is_active INTEGER DEFAULT 1,
+                discount_type TEXT,
+                discount_value REAL,
+                buy_qty INTEGER,
+                free_qty INTEGER,
+                free_product TEXT
             )
         ''')
         conn.commit()
         conn.close()
         print("Database Promo berhasil diinisialisasi.")
+    @staticmethod
     def Connect():
         return sqlite3.connect(getConnection())
 
@@ -64,7 +70,7 @@ class Promo:
             return False
     def add_promo(self):
         """Menyimpan data baru ke DB (INSERT)."""
-        conn = Promo.Connect()
+        conn = self.Connect()
         cursor = conn.cursor()
         try:
             # Kita siapkan nilai default None untuk atribut anak
@@ -197,7 +203,7 @@ class BuyXGetYPromo(Promo):
 # --- FUNGSI HELPER UNTUK LOAD DATA DARI DB ---
 def load_promo_by_id(id_promo):
     """Factory Function: Mengambil data DB dan mengubahnya kembali jadi Objek Python"""
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(getConnection())
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM promos WHERE promo_id = ?", (id_promo,))
     row = cursor.fetchone()
