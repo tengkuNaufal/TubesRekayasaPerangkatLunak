@@ -1,32 +1,77 @@
 import webbrowser
 import os
+from model.PromoModel import PromoRepository  # [BARU] Import Promo Repo
 
 def generate_struk_html(transaction, product_repo, member_name=""):
     """
     transaction: object Transaction
-    product_repo: instance ProductRepository untuk lookup nama/harga
+    product_repo: instance ProductRepository
     """
+    promo_repo = PromoRepository() # [BARU] Init Repo
+    
+    # [BARU] Ambil promo jika ada di transaksi
+    active_promo = None
+    if transaction.promoID:
+        active_promo = promo_repo.getPromoByID(transaction.promoID)
+
     items = {}
 
-    # Hitung jumlah tiap product
+    # 1. Grouping Item berdasarkan ID
     for pid in transaction.listProduct:
         if pid not in items:
             product = product_repo.getProductByID(pid)
             items[pid] = {
+                "id": pid, # Simpan ID untuk cek promo
                 "name": product.name,
-                "price": product.price,
+                "price": product.price, # Harga dasar
                 "qty": 1
             }
         else:
             items[pid]["qty"] += 1
 
-    # Generate baris HTML
+    # 2. Generate Baris HTML dengan Logika Promo
     rows = ""
     subtotal = 0
+    
     for item in items.values():
-        total_item = item["price"] * item["qty"]
-        subtotal += total_item
-        rows += f"<tr><td>{item['name']}</td><td>{item['qty']}</td><td>{item['price']}</td><td>{total_item}</td></tr>"
+        pid = item["id"]
+        base_price = item["price"]
+        qty = item["qty"]
+        
+        # Default: Harga Normal
+        final_line_total = base_price * qty
+        note = ""
+
+        # [BARU] Cek Promo
+        if active_promo and active_promo.isValid():
+            
+            # KASUS 1: DISCOUNT (Potong Harga Satuan)
+            if active_promo.promoType == "DISCOUNT" and active_promo.targetProductID == pid:
+                discounted_price = active_promo.applyPromo(base_price)
+                final_line_total = discounted_price * qty
+                note = f"<br><small>(Disc {active_promo.discountValue:.0f}%)</small>"
+            
+            # KASUS 2: BUY X GET Y (Potong Qty Bayar)
+            elif active_promo.promoType == "BUY_X_GET_Y" and active_promo.buyProductID == pid:
+                # Hitung barang gratis
+                free_qty = active_promo.applyPromo(qty) 
+                paid_qty = qty - free_qty
+                final_line_total = base_price * paid_qty
+                
+                if free_qty > 0:
+                    note = f"<br><small>(Free {free_qty} item)</small>"
+
+        subtotal += final_line_total
+        
+        # Format Rupiah sederhana
+        rows += f"""
+        <tr>
+            <td>{item['name']}{note}</td>
+            <td>{item['qty']}</td>
+            <td>{item['price']:,.0f}</td>
+            <td>{final_line_total:,.0f}</td>
+        </tr>
+        """
 
     # Format HTML
     html_content = f"""
@@ -34,32 +79,53 @@ def generate_struk_html(transaction, product_repo, member_name=""):
     <head>
         <title>Struk Transaksi #{transaction.transactionID}</title>
         <style>
-            body {{ font-family: monospace; width: 280px; }}
-            table {{ width: 100%; border-collapse: collapse; }}
-            td, th {{ padding: 4px; text-align: left; }}
-            th {{ border-bottom: 1px solid #000; }}
-            tfoot td {{ border-top: 1px solid #000; font-weight: bold; }}
+            body {{ font-family: 'Courier New', monospace; width: 300px; margin: 0 auto; }}
+            h2, p {{ margin: 5px 0; }}
+            table {{ width: 100%; border-collapse: collapse; margin-top: 10px; }}
+            td, th {{ padding: 5px 2px; text-align: left; font-size: 12px; vertical-align: top; }}
+            th {{ border-bottom: 1px dashed #000; }}
+            tfoot td {{ border-top: 1px dashed #000; font-weight: bold; padding-top: 10px; }}
+            .text-right {{ text-align: right; }}
         </style>
         <script>
             window.onload = function() {{
-                window.print();  // otomatis memunculkan dialog print
+                window.print();
             }};
         </script>
     </head>
     <body>
-        <h2 style="text-align:center;">CAFE NAUFAL</h2>
-        <p>Member: {member_name if member_name else '-'}</p>
-        <p>Tanggal: {transaction.date.strftime('%d-%m-%Y %H:%M:%S')}</p>
+        <center>
+            <h2>CAFE NAUFAL</h2>
+            <p>Jl. Tubagus Ismail No. 69</p>
+        </center>
+        <br>
+        <p>ID Trx  : #{transaction.transactionID}</p>
+        <p>Member  : {member_name if member_name else '-'}</p>
+        <p>Tanggal : {transaction.date.strftime('%d-%m-%Y %H:%M')}</p>
         <table>
-            <tr><th>Item</th><th>Qty</th><th>Harga</th><th>Total</th></tr>
-            {rows}
+            <thead>
+                <tr>
+                    <th width="40%">Item</th>
+                    <th width="15%">Qty</th>
+                    <th width="20%">Harga</th>
+                    <th width="25%" class="text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {rows}
+            </tbody>
             <tfoot>
-                <tr><td colspan="3">Subtotal</td><td>{subtotal}</td></tr>
-                <tr><td colspan="3">Total</td><td>{transaction.totalPayment}</td></tr>
+                <tr>
+                    <td colspan="3">Total Bayar</td>
+                    <td class="text-right">Rp {subtotal:,.0f}</td>
+                </tr>
             </tfoot>
         </table>
-        <p>Payment Method: {transaction.paymentMethod}</p>
-        <p>Terima kasih atas kunjungan Anda!</p>
+        <br>
+        <p>Metode: {transaction.paymentMethod}</p>
+        <center>
+            <p>*** Terima Kasih ***</p>
+        </center>
     </body>
     </html>
     """
@@ -67,8 +133,11 @@ def generate_struk_html(transaction, product_repo, member_name=""):
 
 def print_transaction(transaction, product_repo, member_name=""):
     html = generate_struk_html(transaction, product_repo, member_name)
+    # Simpan di folder temp atau current
     filename = f"struk_{transaction.transactionID}.html"
-    with open(filename, "w", encoding="utf-8") as f:
+    abs_path = os.path.abspath(filename)
+    
+    with open(abs_path, "w", encoding="utf-8") as f:
         f.write(html)
-    # buka di browser → print dialog otomatis
-    webbrowser.open('file://' + os.path.realpath(filename))
+    
+    webbrowser.open('file://' + abs_path)
