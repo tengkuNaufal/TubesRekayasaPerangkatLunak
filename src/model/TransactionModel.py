@@ -93,7 +93,10 @@ class TransactionRepository:
             "SELECT listProduct, totalPayment WHERE data BETWEEN ? AND ?",
             (startDate.isoformat(), endDate.isoformat())
         )
-        return self.c.fetchall()
+        rows = self.c.fetchall()
+        for row in rows:
+            row[0] = json.loads(row[0])
+        return rows
 
     # def setTransactionID(self, transactionID):
     #     pass

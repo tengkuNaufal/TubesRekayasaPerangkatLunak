@@ -1,5 +1,5 @@
 from model.ReportModel import Report, ReportRepository
-from controller import TransactionController
+from controller.TransactionController import TransactionController
 from datetime import datetime, timedelta
 import calendar
 
@@ -7,9 +7,12 @@ class ReportController:
     def __init__(self):
         self.repo = ReportRepository()
 
-    def generateReport(self, dateRange, type):
+    def generateReport(self, type):
+        dateRange = None
+        if (type == "today"):
+            get
         r = Report(None, dateRange, type, None)
-        # r.data = getDataForReport(dateRange)
+        r.data = self.getDataByDate(dateRange)
         return r
     
     def exportReport(self, report):
@@ -170,7 +173,27 @@ class ReportController:
         )
         return ReportController.getDataByDate((start, end))
 
+    # total per category
+    # total per product
+    # total per day
     
-    # def summarizeReport(self, reportID):
-    #     pass
+    def getDataForEachCategory(self, data: list):
+        pass
+
+    def getDataForEachProduct(self, data: list):
+        pass
+
+    def getDataForEachDay(self, data: list, dateRange: tuple):
+        pass
+
+    def convertData(self, data):
+        return []
+
+    def summarizeReport(self, type):
+        report = self.generateReport(type)
+        data = self.convertData(report.data)
+        categories = self.getDataForEachCategory(data)
+        products = self.getDataForEachProduct(data)
+        days = self.getDataForEachDay(data)
+        #self.view.displayReport
 
