@@ -3,6 +3,7 @@ from datetime import datetime
 from model.TransactionModel import Transaction, TransactionRepository
 from model.ProductModel import Product, ProductRepository
 from model.PromoModel import Promo, DiscountPromo, BuyXGetYPromo, PromoRepository
+from controller.ReceiptController import print_transaction
 
 class TransactionController:
     def __init__(self, view):
@@ -210,6 +211,12 @@ class TransactionController:
         self.active_transaction_promo = None
         self.transaction_repo.insertTransaction(transaction)
 
+        # Ambil transaction terbaru dari DB untuk dapat ID
+        latest_transaction = self.transaction_repo.getAll()[-1]
+
+        # Cetak struk
+        print_transaction(latest_transaction, self.product_repo)
+        
         print("Transaksi berhasil disimpan!")
 
         # Reset UI
