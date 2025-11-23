@@ -9,13 +9,32 @@ class ReportController:
         self.repo = ReportRepository()
         self.repoProduct = ProductRepository()
 
-    def generateReport(self, type):
-        dateRange = None
-        if (type == "today"):
-            pass
-        r = Report(None, dateRange, type, None)
-        r.data = self.getDataByDate(dateRange)
-        return r
+    def generateReport(self, type: str):
+        if "day" in type:
+            parts = type.split(",")
+            if len(parts) == 1:
+                return self.getTodayData().replace(type=type)
+            else:
+                return self.getXDayAgoData(parts[1]).replace(type=type)
+        elif "week" in type:
+            parts = type.split(",")
+            if len(parts) == 1:
+                return self.getThisWeekData().replace(type=type)
+            else:
+                return self.getXWeekAgoData(parts[1]).replace(type=type)
+        elif "month" in type:
+            parts = type.split(",")
+            if len(parts) == 1:
+                return self.getThisMonthData().replace(type=type)
+            else:
+                return self.getXMonthAgoData(parts[1]).replace(type=type)
+        elif "years" in type:
+            parts = type.split(",")
+            if len(parts) == 1:
+                return self.getThisYearData().replace(type=type)
+            else:
+                return self.getXYearAgoData(parts[1]).replace(type=type)
+        return None
     
     def exportReport(self, report):
         self.repo.insertReport(report)
@@ -225,11 +244,34 @@ class ReportController:
             todays[i][2] += row[1]
         return todays
 
-    def loadProducts(self):
+    def loadProductData(self):
         return self.repoProduct.getAllProducts()
     
     def convertData(self, data):
-        return [] # (id, qty, name, cat)
+        newData = [] # (id, qty, name, cat)
+        product = self.loadProductData()
+        transactions = []
+        for transaction in data:
+            items = []
+            isFirst = True
+            prev = transaction[0]
+            for item in transaction:
+                if prev == item and isFirst == False:
+                    continue
+                else:
+                    isFirst == False
+                    items.append((item, self.countProductQty(transaction, item), product[item-1][1], product[item-1][2]))
+            transactions.append(items)
+        return transactions
+
+        return newData
+    
+    def countProductQty(self, list, ID):
+        qty = 0
+        for item in list:
+            if item[0] == ID:
+                qty += 1
+        return qty
 
     def summarizeReport(self, type):
         report = self.generateReport(type)
