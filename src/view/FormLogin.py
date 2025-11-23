@@ -1,8 +1,8 @@
 from PyQt5.QtWidgets import (QWidget, QLabel, QLineEdit, QPushButton, 
                              QVBoxLayout, QHBoxLayout, QFrame, QGraphicsDropShadowEffect,
-                             QSizePolicy, QDialog, QMessageBox)
+                             QDialog, QMessageBox)
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QFont, QCursor
+from PyQt5.QtGui import QColor, QCursor
 from ..controller.LoginController import LoginController
 
 class ForgotPasswordDialog(QDialog):
@@ -24,35 +24,35 @@ class ForgotPasswordDialog(QDialog):
         title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
-        self.label_user = QLabel("Username:")
-        self.label_user.setStyleSheet("font-weight: bold; color: #555;")
+        self.labelUser = QLabel("Username:")
+        self.labelUser.setStyleSheet("font-weight: bold; color: #555;")
         
-        self.input_user = QLineEdit()
-        self.input_user.setPlaceholderText("Masukkan username lama...")
-        self.input_user.setStyleSheet(self.inputStyle())
+        self.inputUser = QLineEdit()
+        self.inputUser.setPlaceholderText("Masukkan username lama...")
+        self.inputUser.setStyleSheet(self.inputStyle())
    
-        self.label_pass = QLabel("Password Baru:")
-        self.label_pass.setStyleSheet("font-weight: bold; color: #555;")
+        self.labelPass = QLabel("Password Baru:")
+        self.labelPass.setStyleSheet("font-weight: bold; color: #555;")
         
-        self.input_new_pass = QLineEdit()
-        self.input_new_pass.setPlaceholderText("Masukkan password baru...")
-        self.input_new_pass.setEchoMode(QLineEdit.Password) 
-        self.input_new_pass.setStyleSheet(self.inputStyle())
+        self.inputNewPass = QLineEdit()
+        self.inputNewPass.setPlaceholderText("Masukkan password baru...")
+        self.inputNewPass.setEchoMode(QLineEdit.Password) 
+        self.inputNewPass.setStyleSheet(self.inputStyle())
         
-        self.btn_submit = QPushButton("Simpan Password Baru")
-        self.btn_submit.setCursor(QCursor(Qt.PointingHandCursor))
-        self.btn_submit.setStyleSheet("""
+        self.btnSubmit = QPushButton("Simpan Password Baru")
+        self.btnSubmit.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnSubmit.setStyleSheet("""
             QPushButton { background-color: #0f5132; color: white; padding: 10px; border-radius: 5px; font-weight: bold;}
             QPushButton:hover { background-color: #0a3622; }
         """)
-        self.btn_submit.clicked.connect(self.submitForgotPassword)
+        self.btnSubmit.clicked.connect(self.submitForgotPassword)
         
-        layout.addWidget(self.label_user)
-        layout.addWidget(self.input_user)
-        layout.addWidget(self.label_pass)
-        layout.addWidget(self.input_new_pass)
+        layout.addWidget(self.labelUser)
+        layout.addWidget(self.inputUser)
+        layout.addWidget(self.labelPass)
+        layout.addWidget(self.inputNewPass)
         layout.addSpacing(10)
-        layout.addWidget(self.btn_submit)
+        layout.addWidget(self.btnSubmit)
         
         self.setLayout(layout)
 
@@ -71,10 +71,10 @@ class ForgotPasswordDialog(QDialog):
         """
 
     def submitForgotPassword(self):
-        username = self.input_user.text().strip()
-        new_password = self.input_new_pass.text().strip()
+        username = self.inputUser.text().strip()
+        newPassword = self.inputNewPass.text().strip()
         
-        success, message = self.controller.forgotPassword(username, new_password)
+        success, message = self.controller.forgotPassword(username, newPassword)
         
         if success:
             QMessageBox.information(self, "Sukses", message)
@@ -83,10 +83,10 @@ class ForgotPasswordDialog(QDialog):
             QMessageBox.warning(self, "Gagal", message)
 
 class FormLogin(QWidget):
-    def __init__(self, main_app_callback):
+    def __init__(self, mainAppCallback):
         super().__init__()
         self.controller = LoginController()
-        self.main_app_callback = main_app_callback
+        self.mainAppCallback = mainAppCallback
         self.initUI()
 
     def initUI(self):
@@ -94,41 +94,41 @@ class FormLogin(QWidget):
         self.resize(1000, 600)
         self.setStyleSheet("background-color: #fcf8f5;") 
 
-        main_layout = QHBoxLayout()
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
+        mainLayout = QHBoxLayout()
+        mainLayout.setContentsMargins(0, 0, 0, 0)
+        mainLayout.setSpacing(0)
 
-        left_container = QFrame()
-        left_container.setStyleSheet("background-color: #f5f0e6;") 
-        left_layout = QVBoxLayout(left_container)
-        left_layout.setAlignment(Qt.AlignCenter)
+        leftContainer = QFrame()
+        leftContainer.setStyleSheet("background-color: #f5f0e6;") 
+        leftLayout = QVBoxLayout(leftContainer)
+        leftLayout.setAlignment(Qt.AlignCenter)
 
-        illustration_label = QLabel("🛒") 
-        illustration_label.setAlignment(Qt.AlignCenter)
-        illustration_label.setStyleSheet("font-size: 100px;")
+        illustrationLabel = QLabel("🛒") 
+        illustrationLabel.setAlignment(Qt.AlignCenter)
+        illustrationLabel.setStyleSheet("font-size: 100px;")
         
-        title_label = QLabel("Sistem Kasir Retail")
-        title_label.setStyleSheet("font-size: 28px; font-weight: bold; color: #0f5132; margin-top: 20px;")
-        title_label.setAlignment(Qt.AlignCenter)
+        titleLabel = QLabel("Sistem Kasir Retail")
+        titleLabel.setStyleSheet("font-size: 28px; font-weight: bold; color: #0f5132; margin-top: 20px;")
+        titleLabel.setAlignment(Qt.AlignCenter)
 
-        subtitle_label = QLabel("Kelola transaksi dengan mudah dan efisien")
-        subtitle_label.setStyleSheet("font-size: 14px; color: #555;")
-        subtitle_label.setAlignment(Qt.AlignCenter)
+        subtitleLabel = QLabel("Kelola transaksi dengan mudah dan efisien")
+        subtitleLabel.setStyleSheet("font-size: 14px; color: #555;")
+        subtitleLabel.setAlignment(Qt.AlignCenter)
 
-        left_layout.addStretch()
-        left_layout.addWidget(illustration_label)
-        left_layout.addWidget(title_label)
-        left_layout.addWidget(subtitle_label)
-        left_layout.addStretch()
+        leftLayout.addStretch()
+        leftLayout.addWidget(illustrationLabel)
+        leftLayout.addWidget(titleLabel)
+        leftLayout.addWidget(subtitleLabel)
+        leftLayout.addStretch()
 
-        right_container = QFrame()
-        right_container.setStyleSheet("background-color: #eef5f0;") 
-        right_layout = QVBoxLayout(right_container)
-        right_layout.setAlignment(Qt.AlignCenter)
+        rightContainer = QFrame()
+        rightContainer.setStyleSheet("background-color: #eef5f0;") 
+        rightLayout = QVBoxLayout(rightContainer)
+        rightLayout.setAlignment(Qt.AlignCenter)
 
-        login_card = QFrame()
-        login_card.setFixedWidth(400)
-        login_card.setStyleSheet("""
+        loginCard = QFrame()
+        loginCard.setFixedWidth(400)
+        loginCard.setStyleSheet("""
             QFrame {
                 background-color: white;
                 border-radius: 15px;
@@ -140,95 +140,94 @@ class FormLogin(QWidget):
         shadow.setXOffset(0)
         shadow.setYOffset(5)
         shadow.setColor(QColor(0, 0, 0, 30))
-        login_card.setGraphicsEffect(shadow)
+        loginCard.setGraphicsEffect(shadow)
 
-        card_layout = QVBoxLayout(login_card)
-        card_layout.setContentsMargins(40, 40, 40, 40)
-        card_layout.setSpacing(15)
+        cardLayout = QVBoxLayout(loginCard)
+        cardLayout.setContentsMargins(40, 40, 40, 40)
+        cardLayout.setSpacing(15)
 
-        logo_label = QLabel("ca⚡ync") 
-        logo_label.setAlignment(Qt.AlignCenter)
-        logo_label.setStyleSheet("font-size: 24px; font-weight: 900; color: #0f5132; margin-bottom: 10px;")
+        logoLabel = QLabel("ca⚡ync") 
+        logoLabel.setAlignment(Qt.AlignCenter)
+        logoLabel.setStyleSheet("font-size: 24px; font-weight: 900; color: #0f5132; margin-bottom: 10px;")
 
-        header_label = QLabel("Point of Sale System")
-        header_label.setAlignment(Qt.AlignCenter)
-        header_label.setStyleSheet("font-size: 14px; color: #666; margin-bottom: 20px;")
+        headerLabel = QLabel("Point of Sale System")
+        headerLabel.setAlignment(Qt.AlignCenter)
+        headerLabel.setStyleSheet("font-size: 14px; color: #666; margin-bottom: 20px;")
 
-        self.input_user = QLineEdit()
-        self.input_user.setPlaceholderText("Masukkan username")
-        self.input_user.setStyleSheet(self.inputStyle())
+        self.inputUser = QLineEdit()
+        self.inputUser.setPlaceholderText("Masukkan username")
+        self.inputUser.setStyleSheet(self.inputStyle())
 
-        self.input_pass = QLineEdit()
-        self.input_pass.setPlaceholderText("Masukkan password")
-        self.input_pass.setEchoMode(QLineEdit.Password)
-        self.input_pass.setStyleSheet(self.inputStyle())
+        self.inputPass = QLineEdit()
+        self.inputPass.setPlaceholderText("Masukkan password")
+        self.inputPass.setEchoMode(QLineEdit.Password)
+        self.inputPass.setStyleSheet(self.inputStyle())
 
-        self.error_box = QFrame()
-        self.error_box.setStyleSheet("background-color: #ffe6e6; border: 1px solid #ffcccc; border-radius: 5px;")
-        self.error_box.setVisible(False)
-        err_layout = QHBoxLayout(self.error_box)
-        err_layout.setContentsMargins(10, 5, 10, 5)
-        self.error_label = QLabel("Username atau password salah")
-        self.error_label.setStyleSheet("color: #cc0000; font-size: 12px; border: none; background: transparent;")
-        err_layout.addWidget(self.error_label)
+        self.errorBox = QFrame()
+        self.errorBox.setStyleSheet("background-color: #ffe6e6; border: 1px solid #ffcccc; border-radius: 5px;")
+        self.errorBox.setVisible(False)
+        errLayout = QHBoxLayout(self.errorBox)
+        errLayout.setContentsMargins(10, 5, 10, 5)
+        self.errorLabel = QLabel("Username atau password salah")
+        self.errorLabel.setStyleSheet("color: #cc0000; font-size: 12px; border: none; background: transparent;")
+        errLayout.addWidget(self.errorLabel)
 
-        btn_layout = QHBoxLayout()
+        btnLayout = QHBoxLayout()
         
-        self.btn_login = QPushButton("Login")
-        self.btn_login.setCursor(QCursor(Qt.PointingHandCursor))
-        self.btn_login.setStyleSheet("""
+        self.btnLogin = QPushButton("Login")
+        self.btnLogin.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnLogin.setStyleSheet("""
             QPushButton { background-color: #0f5132; color: white; font-weight: bold; padding: 10px; border-radius: 5px; border: none;}
             QPushButton:hover { background-color: #0a3622; }
         """)
-        self.btn_login.clicked.connect(self.submitLogin)
+        self.btnLogin.clicked.connect(self.submitLogin)
 
-        self.btn_reset = QPushButton("Reset")
-        self.btn_reset.setCursor(QCursor(Qt.PointingHandCursor))
-        self.btn_reset.setStyleSheet("""
+        self.btnReset = QPushButton("Reset")
+        self.btnReset.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnReset.setStyleSheet("""
             QPushButton { background-color: #f0f0f0; color: #333; font-weight: bold; padding: 10px; border-radius: 5px; border: 1px solid #ddd;}
             QPushButton:hover { background-color: #e0e0e0; }
         """)
-        self.btn_reset.clicked.connect(self.resetForm)
+        self.btnReset.clicked.connect(self.resetForm)
 
-        btn_layout.addWidget(self.btn_login)
-        btn_layout.addWidget(self.btn_reset)
+        btnLayout.addWidget(self.btnLogin)
+        btnLayout.addWidget(self.btnReset)
 
-        self.btn_forgot = QPushButton("Lupa Password?")
-        self.btn_forgot.setCursor(QCursor(Qt.PointingHandCursor))
-        self.btn_forgot.setStyleSheet("background: transparent; color: #0f5132; border: none; font-size: 12px;")
-        self.btn_forgot.clicked.connect(self.showForgotPasswordForm)
+        self.btnForgot = QPushButton("Lupa Password?")
+        self.btnForgot.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnForgot.setStyleSheet("background: transparent; color: #0f5132; border: none; font-size: 12px;")
+        self.btnForgot.clicked.connect(self.showForgotPasswordForm)
 
-        card_layout.addWidget(logo_label)
-        card_layout.addWidget(header_label)
+        cardLayout.addWidget(logoLabel)
+        cardLayout.addWidget(headerLabel)
         
-        lbl_u = QLabel("Username")
-        lbl_u.setStyleSheet("font-weight: bold; font-size: 12px; color: #333;")
-        card_layout.addWidget(lbl_u)
-        card_layout.addWidget(self.input_user)
+        lblUser = QLabel("Username")
+        lblUser.setStyleSheet("font-weight: bold; font-size: 12px; color: #333;")
+        cardLayout.addWidget(lblUser)
+        cardLayout.addWidget(self.inputUser)
         
-        lbl_p = QLabel("Password")
-        lbl_p.setStyleSheet("font-weight: bold; font-size: 12px; color: #333;")
-        card_layout.addWidget(lbl_p)
-        card_layout.addWidget(self.input_pass)
+        lblPass = QLabel("Password")
+        lblPass.setStyleSheet("font-weight: bold; font-size: 12px; color: #333;")
+        cardLayout.addWidget(lblPass)
+        cardLayout.addWidget(self.inputPass)
         
-        card_layout.addWidget(self.error_box) 
-        card_layout.addLayout(btn_layout)
-        card_layout.addWidget(self.btn_forgot, alignment=Qt.AlignCenter)
+        cardLayout.addWidget(self.errorBox) 
+        cardLayout.addLayout(btnLayout)
+        cardLayout.addWidget(self.btnForgot, alignment=Qt.AlignCenter)
 
-        right_layout.addStretch()
-        right_layout.addWidget(login_card)
-        right_layout.addStretch()
-        right_layout.addSpacing(20)
+        rightLayout.addStretch()
+        rightLayout.addWidget(loginCard)
+        rightLayout.addStretch()
+        rightLayout.addSpacing(20)
 
         footer = QLabel("© 2025 Cashync POS System. With love from Rokudenashi.")
         footer.setStyleSheet("color: #888; font-size: 10px;")
         footer.setAlignment(Qt.AlignCenter)
-        right_layout.addWidget(footer)
+        rightLayout.addWidget(footer)
 
-
-        main_layout.addWidget(left_container, 45) 
-        main_layout.addWidget(right_container, 55) 
-        self.setLayout(main_layout)
+        mainLayout.addWidget(leftContainer, 45) 
+        mainLayout.addWidget(rightContainer, 55) 
+        self.setLayout(mainLayout)
 
     def inputStyle(self):
         return """
@@ -246,25 +245,25 @@ class FormLogin(QWidget):
         """
 
     def submitLogin(self):
-        username = self.input_user.text().strip()
-        password = self.input_pass.text().strip()
+        username = self.inputUser.text().strip()
+        password = self.inputPass.text().strip()
         
         success, message = self.controller.authenticateUser(username, password)
         
         if success:
-            self.error_box.setVisible(False)
-            current_user = self.controller.getCurrentUser()
-            self.main_app_callback(current_user)
+            self.errorBox.setVisible(False)
+            currentUser = self.controller.getCurrentUser()
+            self.mainAppCallback(currentUser)
             self.close()
         else:
-            self.error_label.setText(message)
-            self.error_box.setVisible(True)
-            self.input_pass.clear()
+            self.errorLabel.setText(message)
+            self.errorBox.setVisible(True)
+            self.inputPass.clear()
 
     def resetForm(self):
-        self.input_user.clear()
-        self.input_pass.clear()
-        self.error_box.setVisible(False)
+        self.inputUser.clear()
+        self.inputPass.clear()
+        self.errorBox.setVisible(False)
 
     def showForgotPasswordForm(self):
         dialog = ForgotPasswordDialog(self.controller)
