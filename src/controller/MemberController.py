@@ -1,150 +1,111 @@
-from tkinter import messagebox
-import sqlite3
-from model.Database import getConnection
-from model.MemberModel import Member
+import sys
+from PyQt5.QtWidgets import QMessageBox, QApplication
+from model.MemberModel import Member, MemberRepository
+from view.MemberView import MemberView, MemberFormDialog
 
 class MemberController:
-    def __init__(self, view):
-        self.view = view
+    def __init__(self):
+        self.repo = MemberRepository()
+        self.view = MemberView()
+
+        self.connectSignals()
+
+        self.refreshData()
+
+    def connectSignals(self):
+        """Menghubungkan tombol dan input di View ke fungsi Controller"""
         
-        self.view.btn_save.config(command=self.add_member)
-        self.view.btn_update.config(command=self.update_member)
-        self.view.btn_add_poin.config(command=self.add_poin)
-        self.view.btn_redeem_poin.config(command=self.redeem_poin)
-        self.view.btn_clear.config(command=self.view.clear_form)
-        
-        # Hubungkan Tombol Cari
-        self.view.btn_cari.config(command=self.search_member)
+        self.view.searchInput.textChanged.connect(self.handleSearch)
 
-        self.view.tree.bind("<<TreeviewSelect>>", self.on_select_item)
-        self.refresh_table()
+        self.view.btnAdd.clicked.connect(self.openAddDialog)
 
-    def refresh_table(self):
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-        cursor.execute("SELECT id, name, phone_number, point FROM members")
-        rows = cursor.fetchall()
-        conn.close()
-        self.view.set_table_data(rows)
+        self.view.findChild(type(self.view.btnAdd), "").clicked.connect(self.handleBack) 
 
-    # --- FUNGSI BARU: CARI MEMBER ---
-    def search_member(self):
-        id_input = self.view.var_id.get()
-        
-        if not id_input.isdigit():
-            messagebox.showwarning("Error", "Masukkan angka ID terlebih dahulu!")
-            return
+        self.view.editMember = self.handleEdit
+        self.view.deleteMember = self.handleDelete
 
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM members WHERE id = ?", (id_input,))
-        row = cursor.fetchone()
-        conn.close()
+    def refreshData(self):
+        """Mengambil ulang data dari DB dan menampilkannya di tabel"""
+        members = self.repo.getAllMembers()
+        self.view.loadData(members)
 
-        if row:
-            # Row: (0:id, 1:name, 2:phone, 3:point) -> sesuaikan urutan kolom DB Anda
-            # Asumsi urutan DB MemberModel: id, name, point, phone_number
-            # Cek MemberModel.InitDB untuk urutan pastinya. 
-            # Kalau di InitDB: name, point, phone_number
-            # Maka select * biasanya: id, name, point, phone_number
-            
-            self.view.var_name.set(row[1])
-            # Cek posisi kolom, kalau point index 2, phone index 3:
-            self.view.var_phone.set(row[3]) 
-            messagebox.showinfo("Ditemukan", f"Data Member ID {id_input} dimuat.")
+    def handleSearch(self, text):
+        """Filter data berdasarkan input pencarian"""
+        if text:
+            results = self.repo.searchMembers(text)
         else:
-            messagebox.showerror("Tidak Ditemukan", f"Member dengan ID {id_input} tidak ada.")
-            self.view.var_name.set("")
-            self.view.var_phone.set("")
+            results = self.repo.getAllMembers()
+        self.view.loadData(results)
 
-    def add_member(self):
-        # Logika Add Member tetap sama (ID Otomatis), mengabaikan input ID
-        data = self.view.get_form_data()
+    def openAddDialog(self):
+        """Membuka form tambah member"""
+        dialog = MemberFormDialog(self.view)
         
-        if not data['name'] or not data['phone']:
-            messagebox.showwarning("Validasi", "Nama dan No HP tidak boleh kosong!")
-            return
-
-        m = Member(id=None, name=data['name'], point=0, phoneNumber=data['phone'])
-        
-        if m.add_member():
-            messagebox.showinfo("Sukses", f"Member tersimpan. ID Baru: {m.getID()}")
-            self.refresh_table()
-            self.view.clear_form()
-        else:
-            messagebox.showerror("Gagal", "Gagal menyimpan member.")
-
-    def update_member(self):
-        data = self.view.get_form_data()
-        
-        # Validasi: ID harus ada angka
-        if not data['id_input'] or not data['id_input'].isdigit():
-            messagebox.showwarning("Error", "Masukkan ID Member yang valid untuk diupdate!")
-            return
+        if dialog.exec_(): # Jika user klik Save
+            data = dialog.getData()
             
-        mid = int(data['id_input'])
-        
-        # Cek dulu apakah ID ada di DB
-        conn = sqlite3.connect(getConnection())
-        cur = conn.cursor()
-        cur.execute("SELECT point FROM members WHERE id=?", (mid,))
-        res = cur.fetchone()
-        conn.close()
-
-        if not res:
-            messagebox.showerror("Error", "ID Member tidak ditemukan di database!")
-            return
-        
-        point_lama = res[0]
-        
-        # Update Data
-        m = Member(mid, data['name'], point_lama, data['phone'])
-        m.save_state()
-        
-        messagebox.showinfo("Sukses", f"Info Member ID {mid} berhasil diupdate")
-        self.refresh_table()
-        self.view.clear_form()
-
-    def on_select_item(self, event):
-        sel = self.view.tree.selection()
-        if sel:
-            vals = self.view.tree.item(sel)['values']
-            # Masukkan ke form agar user bisa langsung lihat ID-nya
-            self.view.var_id.set(vals[0])
-            self.view.var_name.set(vals[1])
-            self.view.var_phone.set(vals[2])
-
-    def add_poin(self): self._process_poin(lambda m, p: m.addPoint(p))
-    def redeem_poin(self):
-        def logic(m, p):
-            if not m.redeemPoints(p): raise Exception("Poin kurang!")
-        self._process_poin(logic)
-
-    def _process_poin(self, func):
-        try:
-            # Ambil ID dari input manual, bukan hidden logic
-            id_input = self.view.var_id.get()
-            if not id_input.isdigit():
-                messagebox.showwarning("Error", "Masukkan/Pilih ID Member dulu.")
+            # Validasi Input
+            if not data['name'] or not data['phoneNumber']:
+                QMessageBox.warning(self.view, "Validasi Gagal", "Nama dan Nomor HP tidak boleh kosong!")
                 return
 
-            mid = int(id_input)
-            amount = self.view.get_poin_input()
+            # Buat Objek Member Baru
+            new_member = Member(
+                name=data['name'],
+                phoneNumber=data['phoneNumber'],
+                point=data['point']
+            )
+
+            # Simpan ke Database
+            self.repo.createMember(new_member)
             
-            conn = sqlite3.connect(getConnection())
-            cur = conn.cursor()
-            cur.execute("SELECT * FROM members WHERE id=?", (mid,))
-            row = cur.fetchone()
-            conn.close()
+            # Refresh Tabel
+            self.refreshData()
+            QMessageBox.information(self.view, "Sukses", "Member berhasil ditambahkan!")
+
+    def handleEdit(self, member_id):
+        """Membuka form edit member"""
+        # 1. Ambil data member lama dari DB
+        member = self.repo.getMemberByID(member_id)
+        
+        if not member:
+            QMessageBox.critical(self.view, "Error", "Data member tidak ditemukan!")
+            return
+
+        # 2. Buka Dialog dengan data yang sudah terisi
+        dialog = MemberFormDialog(self.view, member_data=member)
+
+        if dialog.exec_():
+            data = dialog.getData()
             
-            if row:
-                # Urutan DB: id, name, point, phone
-                m = Member(row[0], row[1], row[2], row[3])
-                func(m, amount)
-                m.save_state()
-                self.refresh_table()
-                messagebox.showinfo("Sukses", "Saldo Poin Berubah")
-            else:
-                 messagebox.showerror("Error", "Member tidak ditemukan")
-        except Exception as e:
-            messagebox.showerror("Gagal", str(e))
+            # Update objek member
+            member.name = data['name']
+            member.phoneNumber = data['phoneNumber']
+            member.point = data['point']
+
+            # Update ke Database
+            self.repo.updateMember(member)
+            
+            # Refresh Tabel
+            self.refreshData()
+            QMessageBox.information(self.view, "Sukses", "Data member berhasil diperbarui!")
+
+    def handleDelete(self, member_id):
+        """Menghapus member"""
+        reply = QMessageBox.question(
+            self.view, 'Konfirmasi Hapus', 
+            'Apakah Anda yakin ingin menghapus member ini? Data point akan hilang permanen.',
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+
+        if reply == QMessageBox.Yes:
+            self.repo.deleteMember(member_id)
+            self.refreshData()
+
+    def handleBack(self):
+        print("Kembali ke Dashboard...")
+
+    def run(self):
+        """Menampilkan UI"""
+        self.view.show()
+
