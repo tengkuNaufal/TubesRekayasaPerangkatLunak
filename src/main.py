@@ -26,26 +26,21 @@ def main():
         app.activeWindow = loginView 
 
     def showDashboard(userModel):
-        """Handle logic for showing different dashboards based on role"""
         def onLogout():
             showLogin()
 
-        window = None  # Initialize the window to avoid UnboundLocalError
+        window = None
 
         if userModel.role == "Manager":
-            # Show Manager Dashboard
             window = ManagerDashboard(userModel, onLogout)
         elif userModel.role == "Cashier":
-            # Show Transaction View for Cashiers (Cashier's main view for handling transactions)
-            view = TransactionView()
+            view = TransactionView(onLogout)  # PASS CALLBACK HERE
             controller = TransactionController(view)
             view.show()
             app.activeWindow = view
-            return  # Early return so we don't try to show the 'window' after returning
+            return
         else:
-            # Handle unexpected roles here (optional, can default to Cashier or show error)
-            print("Unknown role, defaulting to Cashier view.")
-            view = TransactionView()  # Fallback to the Cashier view if role is unknown
+            view = TransactionView(onLogout)  # PASS CALLBACK HERE TOO
             controller = TransactionController(view)
             view.show()
             app.activeWindow = view

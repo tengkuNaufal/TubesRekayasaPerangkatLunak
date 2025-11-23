@@ -7,8 +7,9 @@ from PyQt5.QtGui import QPixmap, QCursor, QIcon, QColor, QIntValidator
 from PyQt5.QtCore import Qt, QSize
 
 class TransactionView(QWidget):
-    def __init__(self):
+    def __init__(self,logoutCallback=None):
         super().__init__()
+        self.logoutCallback = logoutCallback
         self.setWindowTitle("Cashync POS - Cashier Terminal")
         self.setMinimumSize(1280, 800)
         
@@ -552,3 +553,8 @@ class TransactionView(QWidget):
                 self.scroll_layout.addWidget(card, row, col)
                 col += 1
                 if col == 4: col = 0; row += 1
+    
+    def handleLogout(self):
+        self.close()
+        if self.logoutCallback:
+            self.logoutCallback()
