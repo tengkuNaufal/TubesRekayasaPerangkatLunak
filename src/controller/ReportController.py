@@ -1,4 +1,5 @@
 from model.ReportModel import Report, ReportRepository
+from model.ProductModel import Product, ProductRepository
 from controller.TransactionController import TransactionController
 from datetime import datetime, timedelta
 import calendar
@@ -6,11 +7,12 @@ import calendar
 class ReportController:
     def __init__(self):
         self.repo = ReportRepository()
+        self.repoProduct = ProductRepository()
 
     def generateReport(self, type):
         dateRange = None
         if (type == "today"):
-            get
+            pass
         r = Report(None, dateRange, type, None)
         r.data = self.getDataByDate(dateRange)
         return r
@@ -178,22 +180,62 @@ class ReportController:
     # total per day
     
     def getDataForEachCategory(self, data: list):
-        pass
+        categories = [] #(qty, cat)
+        for row in data:
+            found = False
+            catIndex = 0
+            for cat in categories:
+                catIndex += 1
+                if cat[1] == row[3]:
+                    found = True
+                    break
+            if found == False:
+                categories.append((row[3], row[1]))
+            else:
+                categories[catIndex][0] += row[1]
+        return categories
 
     def getDataForEachProduct(self, data: list):
-        pass
+        products = [] #(qty, product)
+        for row in data:
+            found = False
+            catIndex = 0
+            for cat in products:
+                catIndex += 1
+                if cat[1] == row[2]:
+                    found = True
+                    break
+            if found == False:
+                products.append((row[2], row[1]))
+            else:
+                products[catIndex][0] += row[1]
+        return products
 
     def getDataForEachDay(self, data: list, dateRange: tuple):
-        pass
+        todays = [] # (date, count, revenue)
+        dayCount = (dateRange[1] - dateRange[0]).days
+        for i in range(dayCount):
+            todays.append((dateRange[0] + timedelta(days=i)), 0, 0)
+        for row in data:
+            i = (row[2].date - dateRange[0].date).days
+            itemCount = 0
+            for item in row[0]:
+                itemCount += item[2]
+            todays[i][1] += itemCount
+            todays[i][2] += row[1]
+        return todays
 
+    def loadProducts(self):
+        return self.repoProduct.getAllProducts()
+    
     def convertData(self, data):
-        return []
+        return [] # (id, qty, name, cat)
 
     def summarizeReport(self, type):
         report = self.generateReport(type)
-        data = self.convertData(report.data)
-        categories = self.getDataForEachCategory(data)
-        products = self.getDataForEachProduct(data)
-        days = self.getDataForEachDay(data)
+        report.data[0] = self.convertData(report.data)
+        categories = self.getDataForEachCategory(report.data[0])
+        products = self.getDataForEachProduct(report.data[0])
+        days = self.getDataForEachDay(report.data)
         #self.view.displayReport
 
