@@ -22,8 +22,7 @@ class ReportController:
         return self.repo.getAll()
     
     def getDataByDate(self, dateRange: tuple):
-        # return TransactionController.getTransactionData(dateRange[0], dateRange[1])
-        return []
+        return TransactionController.getDataForReport(dateRange[0], dateRange[1])
 
     def getTodayData(self):
         start = datetime.now().replace(
