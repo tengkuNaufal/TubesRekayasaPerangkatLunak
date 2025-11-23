@@ -553,7 +553,14 @@ class TransactionView(QWidget):
             else: btn.setChecked(False)
 
     def filterProducts(self, category):
-        pass 
+        # Hide/Show items in Grid
+        for i in range(self.scrollLayout.count()):
+            widget = self.scrollLayout.itemAt(i).widget()
+            if widget:
+                if category == "All" or widget.productCategory == category:
+                    widget.show()
+                else:
+                    widget.hide() 
 
     def filterProductsAdvanced(self, category, keyword):
         for i in reversed(range(self.scrollLayout.count())):
