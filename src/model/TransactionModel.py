@@ -1,4 +1,3 @@
-import sqlite3
 from model.database import getConnection
 from datetime import datetime
 import json
@@ -168,6 +167,7 @@ class TransactionRepository:
         if row is None:
             return None
         return datetime.fromisoformat(row[0])
+    
     def setDate(self, transactionID, date: datetime):
         self.c.execute(
             "UPDATE Transactions SET date = ? WHERE transactionID = ?",

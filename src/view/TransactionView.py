@@ -189,17 +189,32 @@ class TransactionView(QWidget):
         subtotal = 0
 
         for item in self.order_items:
-            qty_paid = item["qty"]
+            qty = item["qty"]
+            
+            # Gunakan langsung final price yang sudah dihitung di Controller
+            price = item["price"]
 
-            # BUY X GET Y → kurangi gratisannya
-            if item["promo"] and item["promo"].promoType == "BUY_X_GET_Y":
-                qty_paid -= item["free_qty"]
+            # ===============================
+            # 1. BUY X GET Y PROMO
+            # ===============================
+            promo = item.get("promo")
+            if promo and promo.promoType == "BUY_X_GET_Y" and promo.isValid():
+                free_qty = item.get("free_qty", 0)
+                qty_paid = qty - free_qty
+            else:
+                qty_paid = qty
 
             if qty_paid < 0:
                 qty_paid = 0
 
-            subtotal += item["price"] * qty_paid
+            # ===============================
+            # 2. Hitung subtotal item
+            # ===============================
+            subtotal += price * qty_paid
 
+        # ===============================
+        # 3. Tampilkan ke UI
+        # ===============================
         self.subtotal_label.setText(f"Subtotal    Rp {subtotal:,.0f}")
         self.total_amount_label.setText(f"Rp {subtotal:,.0f}")
 

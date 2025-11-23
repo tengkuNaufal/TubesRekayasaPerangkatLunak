@@ -149,6 +149,29 @@ class TransactionController:
         self.view.member_label.setText("Member: -")
 
     # ------------------------------------------------------------------
+    # CALCULATE TOTAL LOGIC
+    # ------------------------------------------------------------------
+    def calculate_total(self):
+        subtotal = 0
+
+        for item in self.view.order_items:
+            qty = item["qty"]
+            price = item["price"]       # SUDAH FINAL PRICE
+            promo = item.get("promo")
+            free_qty = item.get("free_qty", 0)
+
+            # BUY X GET Y → kurangi gratisan
+            if promo and promo.promoType == "BUY_X_GET_Y" and promo.isValid():
+                qty -= free_qty
+
+            if qty < 0:
+                qty = 0
+
+            subtotal += price * qty
+
+        return subtotal
+
+    # ------------------------------------------------------------------
     # CONFIRM PAYMENT & SAVE TRANSACTION
     # ------------------------------------------------------------------
     def confirm_payment(self):
@@ -156,17 +179,23 @@ class TransactionController:
             print("Order kosong!")
             return
 
+        # ==============================
+        # 1. Buat list product
+        # ==============================
         products = []
-        total_payment = 0
-
-        # Convert order items to productID list and calculate total
         for item in self.view.order_items:
+            product = self.product_repo.getProductByName(item["name"])
             for i in range(item["qty"]):
-                products.append(self.product_repo.getProductByName(item["name"]).productID)
+                products.append(product.productID)
 
-            total_payment += item["price"] * item["qty"]
+        # ==============================
+        # 2. Hitung total pakai controller (bukan UI)
+        # ==============================
+        total_payment = self.calculate_total()
 
-        # Create transaction record
+        # ==============================
+        # 3. Simpan transaksi
+        # ==============================
         transaction = Transaction(
             transactionID=None,
             cashierID=1,
@@ -177,14 +206,17 @@ class TransactionController:
             totalPayment=total_payment,
             date=datetime.now()
         )
-        self.active_transaction_promo = None
 
+        self.active_transaction_promo = None
         self.transaction_repo.insertTransaction(transaction)
+
         print("Transaksi berhasil disimpan!")
 
-        # Reset order UI
+        # Reset UI
         self.view.reset_order()
         self.view.update_totals()
+
+
 
     # ------------------------------------------------------------------
     # LOAD PREVIOUS TRANSACTIONS (OPTIONAL)
