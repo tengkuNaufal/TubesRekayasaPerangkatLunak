@@ -371,7 +371,7 @@ class TransactionView(QWidget):
         
         priceInfo = f"Rp {price:,.0f}"
         if productPromo and productPromo.promoType == "DISCOUNT" and productPromo.isValid(): priceInfo += f" (Disc {productPromo.discountValue}%)"
-        elif productPromo and productPromo.promoType == "BUY_X_GET_Y" and productPromo.isValid(): priceInfo += f" (B{productPromo.buyQty}G{productPromo.freeQty})"
+        elif productPromo and productPromo.promoType == "buyXGetY" and productPromo.isValid(): priceInfo += f" (B{productPromo.buyQty}G{productPromo.freeQty})"
         lblUnitPrice = QLabel(priceInfo); lblUnitPrice.setStyleSheet("color: gray; font-size: 11px; border: none;")
 
         btmLayout = QHBoxLayout()
@@ -440,7 +440,7 @@ class TransactionView(QWidget):
         subtotal = 0
         for item in self.orderItems:
             qty = item["qty"]; price = item["price"]; promo = item.get("promo"); paidQty = qty
-            if promo and promo.promoType == "BUY_X_GET_Y" and promo.isValid():
+            if promo and promo.promoType == "buyXGetY" and promo.isValid():
                 groupSize = promo.buyQty + promo.freeQty
                 numGroups = qty // groupSize
                 totalFreeItems = numGroups * promo.freeQty

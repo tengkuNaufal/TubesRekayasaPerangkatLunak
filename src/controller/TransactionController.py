@@ -172,7 +172,7 @@ class TransactionController:
                 finalLinePrice = discountedPrice * qty
 
             # Cek Promo BUY X GET Y
-            elif promo and promo.promoType == "BUY_X_GET_Y" and \
+            elif promo and promo.promoType == "buyXGetY" and \
                  promo.buyProductID == product.productID and promo.isValid():
                 
                 # Hitung ulang jumlah barang gratis berdasarkan Qty sekarang

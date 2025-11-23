@@ -52,7 +52,7 @@ def generateStrukHtml(transaction, product_repo, member_name=""):
                 note = f"<br><small>(Disc {active_promo.discountValue:.0f}%)</small>"
             
             # KASUS 2: BUY X GET Y (Potong Qty Bayar)
-            elif active_promo.promoType == "BUY_X_GET_Y" and active_promo.buyProductID == pid:
+            elif active_promo.promoType == "buyXGetY" and active_promo.buyProductID == pid:
                 # Hitung barang gratis
                 free_qty = active_promo.applyPromo(qty) 
                 paid_qty = qty - free_qty
