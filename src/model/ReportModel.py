@@ -1,8 +1,7 @@
 import sqlite3
-from model.Database import getConnection
+from src.model.Database import getConnection
 from datetime import datetime
 import json
-from typing import List 
 
 class Report:
     # ---- Konstruktor ----

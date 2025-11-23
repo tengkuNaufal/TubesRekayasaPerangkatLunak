@@ -1,5 +1,5 @@
 import sqlite3
-from model.Database import getConnection
+from src.model.Database import getConnection
 
 class Product:
     # ------------------------------
@@ -20,10 +20,10 @@ class ProductRepository:
     # ------------------------------
     def __init__(self):
         self.conn = sqlite3.connect(getConnection())
+        self.conn = sqlite3.connect(getConnection())
         self.c = self.conn.cursor()
         self.createTable()
 
-    # Helper untuk koneksi baru
     def createTable(self):
         self.c.execute("""
             CREATE TABLE IF NOT EXISTS product(
