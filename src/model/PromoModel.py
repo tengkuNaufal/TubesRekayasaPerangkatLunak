@@ -112,12 +112,9 @@ class BuyXGetYPromo(Promo):
 # ============================================================
 class PromoRepository:
     def __init__(self):
-        self.conn = getConnection()
+        self.conn = sqlite3.connect(getConnection())
         self.c = self.conn.cursor()
         self.createTable()
-
-    def get_connection(self):
-        return getConnection()
 
     def createTable(self):
         self.c.execute("""
@@ -147,7 +144,7 @@ class PromoRepository:
     # INSERT
     # =========================================================
     def createPromo(self, promo: Promo):
-        conn = self.get_connection()
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -206,7 +203,7 @@ class PromoRepository:
     # GET by ID
     # =========================================================
     def getPromoByID(self, promoID):
-        conn = self.get_connection()
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -222,7 +219,7 @@ class PromoRepository:
     # GET all promos
     # =========================================================
     def getAllPromos(self):
-        conn = self.get_connection()
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
 
         cursor.execute("SELECT * FROM promo")
@@ -235,7 +232,7 @@ class PromoRepository:
     # UPDATE
     # =========================================================
     def updatePromo(self, promoID, **kwargs):
-        conn = self.get_connection()
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
 
         set_clause = ", ".join(f"{key} = ?" for key in kwargs.keys())
@@ -253,7 +250,7 @@ class PromoRepository:
     # DELETE
     # =========================================================
     def deletePromo(self, promoID):
-        conn = self.get_connection()
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
 
         cursor.execute("DELETE FROM promo WHERE promoID = ?", (promoID,))
@@ -264,7 +261,7 @@ class PromoRepository:
     # COUNT
     # =========================================================
     def countPromos(self):
-        conn = self.get_connection()
+        conn = sqlite3.connect(getConnection())
         cursor = conn.cursor()
 
         cursor.execute("SELECT COUNT(*) FROM promo")

@@ -1,148 +1,102 @@
 import sqlite3
-from model.database import getConnection
+from src.model.database import getConnection
 
 class User:
-
-    def __init__(self, userID=None, username=None, password=None, role=None):
-        self.userID = userID
+    """
+    Data Transfer Object (DTO)
+    """
+    def __init__(self, userId=None, username=None, password=None, role=None):
+        self.userId = userId
         self.username = username
         self.password = password
         self.role = role
-    
-def initDB():
-    conn = getConnection()
-    cur = conn.cursor()
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            userID INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            pass_user TEXT NOT NULL,
-            role TEXT NOT NULL
-        );
-    """)
-    conn.commit()
-    conn.close()
 
-    @staticmethod
-    def createUser(username, password, role):
-        conn = None
+class UserRepository:
+    """
+    Repository Pattern untuk akses database
+    """
+    def __init__(self):
+        self.dbName = getConnection()
+
+    def _getConn(self):
+        conn = sqlite3.connect(self.dbName)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def createUser(self, username, password, role):
+        conn = self._getConn()
+        cursor = conn.cursor()
         try:
-            conn = getConnection()
-            cur = conn.cursor()
-
-            cur.execute(
-                "INSERT INTO users (username, pass_user, role) VALUES (?, ?, ?)",
+            cursor.execute(
+                "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
                 (username, password, role)
             )
-
             conn.commit()
-            return cur.lastrowid
-
+            return True
         except sqlite3.IntegrityError:
-            print(f"Username '{username}' already exists.")
-            return None
-
+            return False # Username duplikat
         except Exception as e:
-            print("Unexpected error:", e)
-            return None
-
+            print(f"Error createUser: {e}")
+            return False
         finally:
-            if conn:
-                conn.close()
+            conn.close()
 
-    @staticmethod
-    def getAllUserAttributes(username):
-        conn = getConnection()
-        cur = conn.cursor()
+    def getUserByUsername(self, username):
+        conn = self._getConn()
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT userId, username, password, role FROM users WHERE username = ?", (username,))
+            row = cursor.fetchone()
+            if row:
+                return User(
+                    userId=row["userId"],
+                    username=row["username"],
+                    password=row["password"],
+                    role=row["role"]
+                )
+            return None
+        finally:
+            conn.close()
 
-        cur.execute("""
-            SELECT userID, username, pass_user, role
-            FROM users WHERE username = ?
-        """, (username,))
+    def getAllUsers(self):
+        conn = self._getConn()
+        cursor = conn.cursor()
+        users = []
+        try:
+            cursor.execute("SELECT userId, username, password, role FROM users")
+            rows = cursor.fetchall()
+            for row in rows:
+                users.append(User(
+                    userId=row["userId"],
+                    username=row["username"],
+                    password=row["password"],
+                    role=row["role"]
+                ))
+            return users
+        finally:
+            conn.close()
 
-        row = cur.fetchone()
-        conn.close()
+    def deleteUser(self, userId):
+        conn = self._getConn()
+        cursor = conn.cursor()
+        try:
+            cursor.execute("DELETE FROM users WHERE userId = ?", (userId,))
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
 
-        if row:
-            return User(
-                userID=row["userID"],
-                username=row["username"],
-                password=row["pass_user"],
-                role=row["role"]
-            )
-        return None
-
- 
-    @staticmethod
-    def getUserID(username):
-        conn = getConnection()
-        cur = conn.cursor()
-
-        cur.execute("SELECT userID FROM users WHERE username = ?", (username,))
-        row = cur.fetchone()
-        conn.close()
-        return row["userID"] if row else None
-
-    @staticmethod
-    def getUsername(userID):
-        conn = getConnection()
-        cur = conn.cursor()
-
-        cur.execute("SELECT username FROM users WHERE userID = ?", (userID,))
-        row = cur.fetchone()
-        conn.close()
-        return row["username"] if row else None
-
-    @staticmethod
-    def getPassword(userID):
-        conn = getConnection()
-        cur = conn.cursor()
-
-        cur.execute("SELECT pass_user FROM users WHERE userID = ?", (userID,))
-        row = cur.fetchone()
-        conn.close()
-        return row["pass_user"] if row else None
-
-    @staticmethod
-    def getRole(userID):
-        conn = getConnection()
-        cur = conn.cursor()
-
-        cur.execute("SELECT role FROM users WHERE userID = ?", (userID,))
-        row = cur.fetchone()
-        conn.close()
-        return row["role"] if row else None
-
-    # --- SETTERS (Q-106 – Q-108) ---
-    @staticmethod
-    def setUsername(userID, username):
-        conn = getConnection()
-        cur = conn.cursor()
-
-        cur.execute("UPDATE users SET username = ? WHERE userID = ?", (username, userID))
-        conn.commit()
-        ok = cur.rowcount > 0
-        conn.close()
-        return ok
-
-    @staticmethod
-    def setPassword(userID, password):
-        conn = getConnection()
-        cur = conn.cursor()
-
-        cur.execute("UPDATE users SET pass_user = ? WHERE userID = ?", (password, userID))
-        conn.commit()
-        ok = cur.rowcount > 0
-        conn.close()
-        return ok
-
-    @staticmethod
-    def setRole(userID, role):
-        conn = getConnection()
-        cur = conn.cursor()
-
-        cur.execute("UPDATE users SET role = ? WHERE userID = ?", (role, userID))
-        conn.commit()
-        ok = cur.rowcount > 0
-        conn.close()
-        return ok
+    def updatePasswordByUsername(self, username, newPassword):
+        conn = self._getConn()
+        cursor = conn.cursor()
+        try:
+            # Cek dulu apakah user ada
+            cursor.execute("SELECT userId FROM users WHERE username = ?", (username,))
+            if not cursor.fetchone():
+                return False
+            
+            cursor.execute("UPDATE users SET password = ? WHERE username = ?", (newPassword, username))
+            conn.commit()
+            return True
+        finally:
+            conn.close()

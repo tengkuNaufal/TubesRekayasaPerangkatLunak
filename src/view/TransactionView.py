@@ -57,6 +57,7 @@ class TransactionView(QWidget):
             QPushButton { color: #555; border: none; font-weight: bold; text-align: right; }
             QPushButton:hover { color: #d9534f; }
         """)
+        self.logout_btn.clicked.connect(self.handleLogout)
 
         header_layout.addWidget(logo_label)
         header_layout.addSpacing(10)
@@ -276,6 +277,9 @@ class TransactionView(QWidget):
     # =================================================================
     # UI HELPER METHODS
     # =================================================================
+    def handleLogout(self):
+        self.close(); self.logoutCallback()
+
     def add_shadow(self, widget):
         shadow = QGraphicsDropShadowEffect()
         shadow.setBlurRadius(20); shadow.setXOffset(0); shadow.setYOffset(5)

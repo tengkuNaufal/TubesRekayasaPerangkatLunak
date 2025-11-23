@@ -1,3 +1,4 @@
+import sqlite3
 from src.model.database import getConnection
 from datetime import datetime
 import json
@@ -18,7 +19,7 @@ class Transaction:
 class TransactionRepository:
     # KONSTRUKTOR
     def __init__(self):
-        self.conn = getConnection()
+        self.conn = sqlite3.connect(getConnection())
         self.c = self.conn.cursor()
         self.createTable()
         
