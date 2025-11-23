@@ -1,6 +1,6 @@
 from tkinter import messagebox
 import sqlite3
-from model.database import getConnection
+from model.Database import getConnection
 from model.MemberModel import Member
 
 class MemberController:

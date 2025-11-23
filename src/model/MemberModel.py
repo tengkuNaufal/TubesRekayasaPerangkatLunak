@@ -1,5 +1,5 @@
 import sqlite3
-from model.database import getConnection
+from model.Database import getConnection
 
 class Member :
     # ========== Inisialisasi ===========
