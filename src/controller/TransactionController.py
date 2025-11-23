@@ -294,6 +294,9 @@ class TransactionController:
         product = self.productRepo.getProductByName(firstItem["name"])
         self.activeTransactionPromo = self.getApplicablePromo(product.productID)
 
+    def getDataForReport(self, start: datetime, end: datetime):
+        return self.transactionRepo.getByDateRange(start, end)
+
 
     
 
