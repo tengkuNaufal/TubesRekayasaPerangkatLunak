@@ -20,7 +20,7 @@ class MemberRepository:
     def createTable(self):
         self.c.execute('''
             CREATE TABLE IF NOT EXISTS members (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
                 point INTEGER DEFAULT 0,
                 phone_number TEXT NOT NULL
@@ -83,7 +83,7 @@ class MemberRepository:
             self.c.execute('''
                 UPDATE members 
                 SET name = ?, phone_number = ?, point = ?
-                WHERE member_id = ?
+                WHERE id = ?
             ''', (self._name, self._phoneNumber, self._point, self._id))
             
             if self.c.rowcount == 0:
@@ -105,7 +105,7 @@ class MemberRepository:
             self.c.execute('''
                 INSERT INTO members (member_id, name, phone_number, point)
                 VALUES (?, ?, ?, ?)
-            ''', (self._id, self._name, self._phoneNumber, self._point))
+            ''', (self._name, self._phoneNumber, self._point))
             
             self.conn.commit()
             print(f"Sukses: Member {self.name} berhasil ditambahkan ke database.")

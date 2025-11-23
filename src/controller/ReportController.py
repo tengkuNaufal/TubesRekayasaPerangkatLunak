@@ -1,31 +1,33 @@
 from model.ReportModel import Report, ReportRepository
-from controller import TransactionController
+from controller.TransactionController import TransactionController
 from datetime import datetime, timedelta
 import calendar
 
 class ReportController:
-    
-    @staticmethod
-    def generateReport(dateRange, type):
+    def __init__(self):
+        self.repo = ReportRepository()
+
+    def generateReport(self, type):
+        dateRange = None
+        if (type == "today"):
+            get
         r = Report(None, dateRange, type, None)
-        # r.data = getDataForReport(dateRange)
+        r.data = self.getDataByDate(dateRange)
         return r
     
-    @staticmethod
-    def exportReport(report):
-        ReportRepository.insertReport(report)
+    def exportReport(self, report):
+        self.repo.insertReport(report)
 
-    @staticmethod
-    def getReportData(reportID):
-        return ReportRepository.getByID(reportID)
+    def getReportData(self, reportID):
+        return self.repo.getByID(reportID)
     
-    @staticmethod
-    def getDataByDate(dateRange: tuple):
-        # return TransactionController.getTransactionData(dateRange[0], dateRange[1])
-        return []
+    def getAllReportData(self):
+        return self.repo.getAll()
+    
+    def getDataByDate(self, dateRange: tuple):
+        return TransactionController.getDataForReport(dateRange[0], dateRange[1])
 
-    @staticmethod
-    def getTodayData():
+    def getTodayData(self):
         start = datetime.now().replace(
             hour=datetime.min.hour,
             minute=datetime.min.minute,
@@ -40,8 +42,7 @@ class ReportController:
         )
         return ReportController.getDataByDate((start, end))
 
-    @staticmethod
-    def getXDayAgoData(x: int):
+    def getXDayAgoData(self, x: int):
         start = datetime.now().replace(
             hour=datetime.min.hour,
             minute=datetime.min.minute,
@@ -57,8 +58,7 @@ class ReportController:
         )
         return ReportController.getDataByDate((start, end))
 
-    @staticmethod
-    def getThisWeekData():
+    def getThisWeekData(self):
         start = start = datetime.now().replace(
             hour=datetime.min.hour,
             minute=datetime.min.minute,
@@ -75,8 +75,7 @@ class ReportController:
         end = end + timedelta(days=6)
         return ReportController.getDataByDate((start, end))
 
-    @staticmethod
-    def getXWeekAgoData(x: int):
+    def getXWeekAgoData(self, x: int):
         start = start = datetime.now().replace(
             hour=datetime.min.hour,
             minute=datetime.min.minute,
@@ -94,8 +93,7 @@ class ReportController:
         end = end + timedelta(days=6)
         return ReportController.getDataByDate((start, end))
 
-    @staticmethod
-    def getThisMonthData():
+    def getThisMonthData(self):
         start = datetime.now().replace(
             day=datetime.min.day,
             hour=datetime.min.hour,
@@ -112,8 +110,7 @@ class ReportController:
         )
         return ReportController.getDataByDate((start, end))
 
-    @staticmethod
-    def getXMonthAgoData(x: int):
+    def getXMonthAgoData(self, x: int):
         start = datetime.now().replace(
             day=datetime.min.day,
             hour=datetime.min.hour,
@@ -137,8 +134,7 @@ class ReportController:
         )
         return ReportController.getDataByDate((start, end))
 
-    @staticmethod
-    def getThisYearData():
+    def getThisYearData(self):
         start = datetime.now().replace(
             month=datetime.min.month,
             day=datetime.min.day,
@@ -157,8 +153,7 @@ class ReportController:
         )
         return ReportController.getDataByDate((start, end))
 
-    @staticmethod
-    def getXYearAgoData(x: int):
+    def getXYearAgoData(self, x: int):
         start = datetime.now().replace(
             month=datetime.min.month,
             day=datetime.min.day,
@@ -178,7 +173,27 @@ class ReportController:
         )
         return ReportController.getDataByDate((start, end))
 
-    # @staticmethod
-    # def summarizeReport(reportID):
-    #     pass
+    # total per category
+    # total per product
+    # total per day
+    
+    def getDataForEachCategory(self, data: list):
+        pass
+
+    def getDataForEachProduct(self, data: list):
+        pass
+
+    def getDataForEachDay(self, data: list, dateRange: tuple):
+        pass
+
+    def convertData(self, data):
+        return []
+
+    def summarizeReport(self, type):
+        report = self.generateReport(type)
+        data = self.convertData(report.data)
+        categories = self.getDataForEachCategory(data)
+        products = self.getDataForEachProduct(data)
+        days = self.getDataForEachDay(data)
+        #self.view.displayReport
 
