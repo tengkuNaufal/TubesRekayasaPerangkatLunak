@@ -61,7 +61,7 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return ReportController.getDataByDate((start, end))
+        return self.getDataByDate((start, end))
 
     def getXDayAgoData(self, x: int):
         start = datetime.now().replace(
@@ -77,7 +77,7 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return ReportController.getDataByDate((start, end))
+        return self.getDataByDate((start, end))
 
     def getThisWeekData(self):
         start = start = datetime.now().replace(
@@ -94,7 +94,7 @@ class ReportController:
             microsecond=datetime.max.microsecond
         )
         end = end + timedelta(days=6)
-        return ReportController.getDataByDate((start, end))
+        return self.getDataByDate((start, end))
 
     def getXWeekAgoData(self, x: int):
         start = start = datetime.now().replace(
@@ -112,7 +112,7 @@ class ReportController:
             microsecond=datetime.max.microsecond
         )
         end = end + timedelta(days=6)
-        return ReportController.getDataByDate((start, end))
+        return self.getDataByDate((start, end))
 
     def getThisMonthData(self):
         start = datetime.now().replace(
@@ -129,7 +129,7 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return ReportController.getDataByDate((start, end))
+        return self.getDataByDate((start, end))
 
     def getXMonthAgoData(self, x: int):
         start = datetime.now().replace(
@@ -153,7 +153,7 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return ReportController.getDataByDate((start, end))
+        return self.getDataByDate((start, end))
 
     def getThisYearData(self):
         start = datetime.now().replace(
@@ -172,7 +172,7 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return ReportController.getDataByDate((start, end))
+        return self.getDataByDate((start, end))
 
     def getXYearAgoData(self, x: int):
         start = datetime.now().replace(
@@ -192,11 +192,7 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return ReportController.getDataByDate((start, end))
-
-    # total per category
-    # total per product
-    # total per day
+        return self.getDataByDate((start, end))
     
     def getDataForEachCategory(self, data: list):
         categories = [] #(qty, cat)
