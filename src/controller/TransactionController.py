@@ -1,9 +1,9 @@
 # controller/TransactionController.py
 from datetime import datetime
-from model.TransactionModel import Transaction, TransactionRepository
-from model.ProductModel import Product, ProductRepository
-from model.PromoModel import Promo, DiscountPromo, BuyXGetYPromo, PromoRepository
-from controller.ReceiptController import print_transaction
+from src.model.TransactionModel import Transaction, TransactionRepository
+from src.model.ProductModel import Product, ProductRepository
+from src.model.PromoModel import Promo, DiscountPromo, BuyXGetYPromo, PromoRepository
+from src.controller.ReceiptController import print_transaction
 
 class TransactionController:
     def __init__(self, view):

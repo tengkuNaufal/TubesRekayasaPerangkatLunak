@@ -1,8 +1,8 @@
-from controller.TransactionController import TransactionController
+from src.controller.TransactionController import TransactionController
 if __name__ == "__main__":
     import sys
     from PyQt5.QtWidgets import QApplication
-    from view.TransactionView import TransactionView
+    from src.view.TransactionView import TransactionView
 
     app = QApplication(sys.argv)
 

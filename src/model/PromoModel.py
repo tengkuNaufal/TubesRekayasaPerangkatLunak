@@ -1,5 +1,5 @@
 import sqlite3
-from model.database import getConnection
+from src.model.database import getConnection
 from datetime import datetime
 
 

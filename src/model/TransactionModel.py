@@ -1,4 +1,4 @@
-from model.database import getConnection
+from src.model.database import getConnection
 from datetime import datetime
 import json
 from typing import List 

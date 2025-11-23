@@ -1,6 +1,6 @@
 import webbrowser
 import os
-from model.PromoModel import PromoRepository  # [BARU] Import Promo Repo
+from src.model.PromoModel import PromoRepository  # [BARU] Import Promo Repo
 
 def generate_struk_html(transaction, product_repo, member_name=""):
     """
