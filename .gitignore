@@ -4,4 +4,4 @@ src/controller/__pycache__/
 src/model/__pycache__/
 src/view/__pycache__/
 Database.db
-.html
+*.html

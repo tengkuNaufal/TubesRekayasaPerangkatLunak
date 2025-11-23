@@ -80,7 +80,7 @@ class TransactionController:
         product = self.productRepo.getProductByName(name)
 
         # Jika belum ada promo transaksi, cek apakah produk pertama punya promo
-        if len(self.view.orderItems) == 0:
+        if self.activeTransactionPromo == None:
             self.activeTransactionPromo = self.getApplicablePromo(product.productID)
 
         
