@@ -1,7 +1,10 @@
-import sys
+import shutil
+import os
+import time
 from PyQt5.QtWidgets import QMessageBox
 from model.ProductModel import Product, ProductRepository 
 from view.ProductView import ProductView, ProductFormDialog
+
 
 class ProductController:
     def __init__(self):
@@ -43,30 +46,49 @@ class ProductController:
         self.view.loadData(results)
 
     def openAddDialog(self):
-        """Membuka dialog tambah produk"""
         categories = self.repo.getAllProductCategories()
-        
         dialog = ProductFormDialog(self.view, categories)
         
-        if dialog.exec_(): 
+        if dialog.exec_():
             data = dialog.getData()
-
-            if not data['name']:
-                QMessageBox.warning(self.view, "Warning", "Product Name cannot be empty!")
-                return
-
-            newProduct = Product(
+            
+            # --- LOGIKA MENYIMPAN GAMBAR ---
+            final_img_path = ""
+            
+            # Cek apakah user memilih gambar baru
+            if data['selected_image_path']:
+                source_path = data['selected_image_path']
+                
+                # 1. Tentukan Folder Tujuan (img/ di luar src)
+                # Asumsi script ini jalan di src/, jadi naik satu level (..) lalu ke img/
+                destination_folder = os.path.join(os.getcwd(), "img")
+                
+                if not os.path.exists(destination_folder):
+                    os.makedirs(destination_folder) # Buat folder jika belum ada
+                
+                # 2. Generate nama file unik (agar tidak bentrok)
+                file_ext = os.path.splitext(source_path)[1] # .jpg/.png
+                new_filename = f"prod_{int(time.time())}{file_ext}"
+                destination_path = os.path.join(destination_folder, new_filename)
+                
+                # 3. Copy File
+                try:
+                    shutil.copy(source_path, destination_path)
+                    final_img_path = destination_path # Path inilah yang disimpan ke DB
+                except Exception as e:
+                    print(f"Gagal upload gambar: {e}")
+            
+            # --- SIMPAN KE DB ---
+            new_product = Product(
                 name=data['name'],
                 category=data['category'],
                 price=data['price'],
                 stock=data['stock'],
-                imgPath=data['imgPath']
+                imgPath=final_img_path # Simpan path tujuan, bukan path asal
             )
 
-            self.repo.createProduct(newProduct)
-            
+            self.repo.createProduct(new_product)
             self.refreshData()
-            QMessageBox.information(self.view, "Success", "Product added successfully!")
 
     def handleDelete(self, productId):
         """Menghandle penghapusan data"""
