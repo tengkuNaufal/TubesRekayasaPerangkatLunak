@@ -1,57 +1,23 @@
-import sys
 from PyQt5.QtWidgets import QApplication, QMainWindow, QLabel, QVBoxLayout, QWidget, QPushButton
-from src.database import initDB
+import sys
+from src.model.Database import initDB
+from src.controller.TransactionController import TransactionController
+from src.view.TransactionView import TransactionView
 from src.view.FormLogin import FormLogin
-from src.view.ManagerDashboard import ManagerDashboard 
-
-class CashierDashboard(QMainWindow):
-    def __init__(self, user, logoutCallback):
-        super().__init__()
-        self.user = user
-        self.logoutCallback = logoutCallback 
-        self.setWindowTitle(f"Cashync POS - Cashier Mode")
-        self.resize(800, 600)
-        self.initUI()
-
-    def initUI(self):
-        centralWidget = QWidget()
-        layout = QVBoxLayout()
-
-        welcomeMsg = QLabel(f"Selamat Datang, {self.user.username}!")
-        welcomeMsg.setStyleSheet("font-size: 24px; font-weight: bold; color: #333;")
-        layout.addWidget(welcomeMsg)
-        
-        roleMsg = QLabel("Role: Cashier")
-        roleMsg.setStyleSheet("color: #666; margin-bottom: 20px;")
-        layout.addWidget(roleMsg)
-
-        btnTransaksi = QPushButton("🛒 Transaksi Baru")
-        btnTransaksi.setStyleSheet("padding: 15px; background-color: #0f5132; color: white; font-weight: bold; font-size: 14px;")
-        layout.addWidget(btnTransaksi)
-
-        layout.addStretch()
-        
-        btnLogout = QPushButton("Logout")
-        btnLogout.setStyleSheet("background-color: #cc0000; color: white; padding: 8px;")
-        btnLogout.clicked.connect(self.handleLogout) 
-        layout.addWidget(btnLogout)
-
-        centralWidget.setLayout(layout)
-        self.setCentralWidget(centralWidget)
-
-    def handleLogout(self):
-        self.close()
-        self.logoutCallback()
+from src.view.ManagerDashboard import ManagerDashboard
 
 def main():
-    initDB()
+    initDB()  # Initialize the database
     app = QApplication(sys.argv)
+    
+    # Set default font for the app
     font = app.font()
     font.setFamily("Segoe UI")
     font.setPointSize(10)
     app.setFont(font)
 
     def showLogin():
+        # Show the login form
         def onLoginSuccess(userModel):
             showDashboard(userModel)
             
@@ -63,13 +29,26 @@ def main():
         def onLogout():
             showLogin()
 
+        window = None
+
         if userModel.role == "Manager":
             window = ManagerDashboard(userModel, onLogout)
+        elif userModel.role == "Cashier":
+            view = TransactionView(onLogout)  # PASS CALLBACK HERE
+            controller = TransactionController(view)
+            view.show()
+            app.activeWindow = view
+            return
         else:
-            window = CashierDashboard(userModel, onLogout)
-            
-        window.show()
-        app.activeWindow = window
+            view = TransactionView(onLogout)  # PASS CALLBACK HERE TOO
+            controller = TransactionController(view)
+            view.show()
+            app.activeWindow = view
+            return
+
+        if window:
+            window.show()
+            app.activeWindow = window
 
     showLogin()
     sys.exit(app.exec_())

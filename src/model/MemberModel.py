@@ -1,5 +1,5 @@
 import sqlite3
-from model.Database import getConnection
+from src.model.database import getConnection
 
 # --- ENTITY ---
 class Member:
