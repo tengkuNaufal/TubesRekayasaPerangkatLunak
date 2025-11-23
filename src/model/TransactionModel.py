@@ -1,5 +1,5 @@
 import sqlite3
-from src.model.database import getConnection
+from src.model.Database import getConnection
 from datetime import datetime
 import json
 from typing import List 
@@ -19,6 +19,7 @@ class Transaction:
 class TransactionRepository:
     # KONSTRUKTOR
     def __init__(self):
+        self.conn = sqlite3.connect(getConnection())
         self.conn = sqlite3.connect(getConnection())
         self.c = self.conn.cursor()
         self.createTable()
@@ -87,6 +88,17 @@ class TransactionRepository:
         date = datetime.fromisoformat(result[7])
             )
         return transaction
+    
+    def getByDateRange(self, startDate: datetime, endDate: datetime):
+        self.c.execute(
+            "SELECT listProduct, totalPayment, date WHERE data BETWEEN ? AND ?",
+            (startDate.isoformat(), endDate.isoformat())
+        )
+        rows = self.c.fetchall()
+        for row in rows:
+            row[0] = json.loads(row[0])
+            row[2] = datetime.fromisoformat(row[2])
+        return rows
 
     # def setTransactionID(self, transactionID):
     #     pass

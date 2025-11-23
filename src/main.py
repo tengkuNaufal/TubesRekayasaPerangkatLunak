@@ -1,6 +1,6 @@
 from PyQt5.QtWidgets import QApplication, QMainWindow, QLabel, QVBoxLayout, QWidget, QPushButton
 import sys
-from src.model.database import initDB
+from src.model.Database import initDB
 from src.controller.TransactionController import TransactionController
 from src.view.TransactionView import TransactionView
 from src.view.FormLogin import FormLogin

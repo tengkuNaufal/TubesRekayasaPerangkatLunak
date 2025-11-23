@@ -1,5 +1,5 @@
 import sqlite3
-from src.model.database import getConnection
+from src.model.Database import getConnection
 from datetime import datetime
 
 
@@ -93,7 +93,7 @@ class BuyXGetYPromo(Promo):
         isActive=1, buyQty=None, freeQty=None, buyProductID=None, freeProductID=None
     ):
         super().__init__(
-            promoID, name, "BUY_X_GET_Y", startDate, endDate, isActive,
+            promoID, name, "buyXGetY", startDate, endDate, isActive,
             buyQty=buyQty, freeQty=freeQty, buyProductID=buyProductID, freeProductID=freeProductID
         )
 
@@ -102,16 +102,17 @@ class BuyXGetYPromo(Promo):
             return 0
 
         # Group size = X + Y (contoh: 2 + 1 = 3)
-        group_size = self.buyQty + self.freeQty
+        groupSize = self.buyQty + self.freeQty
 
-        # Bonus = 1 free tiap group_size pembelian
-        return paidQty // group_size
+        # Bonus = 1 free tiap groupSize pembelian
+        return paidQty // groupSize
     
 # ============================================================
 # REPOSITORY: PromoRepository
 # ============================================================
 class PromoRepository:
     def __init__(self):
+        self.conn = sqlite3.connect(getConnection())
         self.conn = sqlite3.connect(getConnection())
         self.c = self.conn.cursor()
         self.createTable()
@@ -139,15 +140,15 @@ class PromoRepository:
             )
         """)
         self.conn.commit()
+        
+    def close(self):
+        self.conn.close()
 
     # =========================================================
     # INSERT
     # =========================================================
     def createPromo(self, promo: Promo):
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             INSERT INTO promo (
                 name, promoType, startDate, endDate, isActive,
                 discountType, discountValue, targetProductID, 
@@ -169,15 +170,14 @@ class PromoRepository:
             promo.freeProductID
         ))
 
-        promo_id = cursor.lastrowid
-        conn.commit()
-        conn.close()
-        return promo_id
+        promoID = self.c.lastrowid
+        self.conn.commit()
+        return promoID
 
     # =========================================================
     # Convert DB row → correct subclass
     # =========================================================
-    def _row_to_promo(self, row):
+    def _rowToPromo(self, row):
         if not row:
             return None
 
@@ -191,7 +191,7 @@ class PromoRepository:
                 discountType, discountValue, targetProductID
             )
 
-        if promoType == "BUY_X_GET_Y":
+        if promoType == "buyXGetY":
             return BuyXGetYPromo(
                 promoID, name, startDate, endDate, isActive,
                 buyQty, freeQty, buyProductID, freeProductID
@@ -203,70 +203,50 @@ class PromoRepository:
     # GET by ID
     # =========================================================
     def getPromoByID(self, promoID):
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-
-        cursor.execute("""
+        self.c.execute("""
             SELECT * FROM promo WHERE promoID = ?
         """, (promoID,))
 
-        row = cursor.fetchone()
-        conn.close()
+        row = self.c.fetchone()
 
-        return self._row_to_promo(row)
+        return self._rowToPromo(row)
 
     # =========================================================
     # GET all promos
     # =========================================================
     def getAllPromos(self):
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
+        self.c.execute("SELECT * FROM promo")
+        rows = self.c.fetchall()
 
-        cursor.execute("SELECT * FROM promo")
-        rows = cursor.fetchall()
-        conn.close()
-
-        return [self._row_to_promo(row) for row in rows]
+        return [self._rowToPromo(row) for row in rows]
 
     # =========================================================
     # UPDATE
     # =========================================================
     def updatePromo(self, promoID, **kwargs):
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-
-        set_clause = ", ".join(f"{key} = ?" for key in kwargs.keys())
+        setClause = ", ".join(f"{key} = ?" for key in kwargs.keys())
         values = list(kwargs.values())
         values.append(promoID)
 
-        cursor.execute(f"""
-            UPDATE promo SET {set_clause} WHERE promoID = ?
+        self.c.execute(f"""
+            UPDATE promo SET {setClause} WHERE promoID = ?
         """, values)
 
-        conn.commit()
-        conn.close()
+        self.conn.commit()
 
     # =========================================================
     # DELETE
     # =========================================================
     def deletePromo(self, promoID):
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-
-        cursor.execute("DELETE FROM promo WHERE promoID = ?", (promoID,))
-        conn.commit()
-        conn.close()
+        self.c.execute("DELETE FROM promo WHERE promoID = ?", (promoID,))
+        self.conn.commit()
 
     # =========================================================
     # COUNT
     # =========================================================
     def countPromos(self):
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
+        self.c.execute("SELECT COUNT(*) FROM promo")
+        count = self.c.fetchone()[0]
 
-        cursor.execute("SELECT COUNT(*) FROM promo")
-        count = cursor.fetchone()[0]
-
-        conn.close()
         return count
 

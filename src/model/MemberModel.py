@@ -1,121 +1,66 @@
 import sqlite3
-from model.database import getConnection
+from src.model.database import getConnection
 
-class Member :
-    # ========== Inisialisasi ===========
-    def InitDB():
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-        cursor.execute('''
+# --- ENTITY ---
+class Member:
+    def __init__(self, id=None, name=None, phoneNumber=None, point=0):
+        self.id = id
+        self.name = name
+        self.phoneNumber = phoneNumber
+        self.point = point
+
+# --- REPOSITORY ---
+class MemberRepository:
+    def __init__(self):
+        self.conn = sqlite3.connect(getConnection())
+        self.c = self.conn.cursor()
+        self.createTable()
+
+    def createTable(self):
+        self.c.execute('''
             CREATE TABLE IF NOT EXISTS members (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
-                point INTEGER DEFAULT 0,
-                phone_number TEXT NOT NULL
+                phone_number TEXT NOT NULL,
+                point INTEGER DEFAULT 0
             )
         ''')
-        conn.commit()
-        conn.close()
-    def Connect():
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-    def __init__(self, id, name, point, phoneNumber):
-        self._id = id
-        self._name = name
-        self._point = point
-        self._phoneNumber = phoneNumber
+        self.conn.commit()
 
-    # ========= Selektor ========
-    def getID(self):
-        return self._id
-    def getName(self):
-        return self._name
-    def getPoint(self):
-        return self._point
-    def getPhoneNumber(self):
-        return self._phoneNumber
-    
-    # ======== Konstruktor =========
-    def setID(self, id):
-        self._id = id
-    def setName(self, name):
-        self._name = name
-    def setPoint(self, point):
-        self._point = point
-    def setPhoneNumber(self, phoneNumber):
-        self._phoneNumber = phoneNumber
+    def getAllMembers(self):
+        self.c.execute("SELECT id, name, phone_number, point FROM members")
+        rows = self.c.fetchall()
+        return [Member(*row) for row in rows]
 
-    # ========== Other Functions ===========
-    def addPoint(self, pts):
-        self._point += pts
-    def redeemPoints(self, amount):
-        if self._point < amount:
-            return False
-        else :
-            self._point -= amount
-            return True
-    def updateMemberInfo(self, name=None, phoneNumber=None):
-        if name :
-            self._name = name
-        if phoneNumber :
-            self._phoneNumber = phoneNumber
-    def getMemberInfo(self):
-        return {
-            "ID": self._id,
-            "Nama": self._name,
-            "No HP": self._phoneNumber,
-            "Point": self._point
-        }
-    
-    def save_state(self):
-        """
-        Fungsi untuk menyimpan kondisi (state) terkini objek ke database.
-        Setara dengan SQL: UPDATE
-        """
-        conn = sqlite3.connect(DB_NAME)
-        cursor = conn.cursor()
-        
-        try:
-            # Kita update SEMUA kolom berdasarkan data yang ada di memori saat ini
-            cursor.execute('''
-                UPDATE members 
-                SET name = ?, phone_number = ?, point = ?
-                WHERE member_id = ?
-            ''', (self._name, self._phoneNumber, self._point, self._id))
-            
-            if cursor.rowcount == 0:
-                print("Info: Tidak ada data yang diupdate (Mungkin ID member belum terdaftar/add_member dulu).")
-            else:
-                conn.commit()
-                print("Sukses: Data member berhasil disimpan (State Updated).")
-                
-        except Exception as e:
-            print(f"Gagal menyimpan state: {e}")
-        finally:
-            conn.close()
-    def add_member(self):
-        """
-        Fungsi untuk mendaftarkan member baru ke database.
-        Setara dengan SQL: INSERT
-        """
-        Member.Connect()
-        
-        try:
-            cursor.execute('''
-                INSERT INTO members (member_id, name, phone_number, point)
-                VALUES (?, ?, ?, ?)
-            ''', (self._id, self._name, self._phoneNumber, self._point))
-            
-            conn.commit()
-            print(f"Sukses: Member {self.name} berhasil ditambahkan ke database.")
-            return True
-            
-        except sqlite3.IntegrityError:
-            # Error ini muncul jika ID member sudah ada
-            print(f"Gagal: Member dengan ID {self._id} sudah ada.")
-            return False
-        except Exception as e:
-            print(f"Terjadi kesalahan: {e}")
-            return False
-        finally:
-            conn.close()
+    def searchMembers(self, keyword):
+        query = f"%{keyword}%"
+        self.c.execute("""
+            SELECT id, name, phone_number, point FROM members 
+            WHERE name LIKE ? OR phone_number LIKE ?
+        """, (query, query))
+        rows = self.c.fetchall()
+        return [Member(*row) for row in rows]
+
+    def createMember(self, member: Member):
+        self.c.execute("""
+            INSERT INTO members (name, phone_number, point)
+            VALUES (?, ?, ?)
+        """, (member.name, member.phoneNumber, member.point))
+        self.conn.commit()
+
+    def updateMember(self, member: Member):
+        self.c.execute("""
+            UPDATE members 
+            SET name = ?, phone_number = ?, point = ?
+            WHERE id = ?
+        """, (member.name, member.phoneNumber, member.point, member.id))
+        self.conn.commit()
+
+    def deleteMember(self, member_id):
+        self.c.execute("DELETE FROM members WHERE id = ?", (member_id,))
+        self.conn.commit()
+
+    def getMemberByID(self, member_id):
+        self.c.execute("SELECT id, name, phone_number, point FROM members WHERE id = ?", (member_id,))
+        result = self.c.fetchone()
+        return Member(*result) if result else None
