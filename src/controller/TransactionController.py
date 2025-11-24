@@ -139,8 +139,8 @@ class TransactionController:
         self.validatePaymentStatus()
                 
         itemData["card"]["btnDel"].clicked.connect(lambda: self.deleteOrderItem(itemData))
-        itemData["card"]["btnDel"].clicked.connect(lambda: self.changeQty(itemData, 1))
-        itemData["card"]["btnDel"].clicked.connect(lambda: self.changeQty(itemData, -1))
+        itemData["card"]["btnPlus"].clicked.connect(lambda: self.changeQty(itemData, 1))
+        itemData["card"]["btnMinus"].clicked.connect(lambda: self.changeQty(itemData, -1))
 
         self.updateTotals()
         
