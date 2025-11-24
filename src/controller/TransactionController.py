@@ -167,6 +167,7 @@ class TransactionController:
         self.updateTotals()
 
     def updateTotals(self):
+        self.total = 0
         for item in self.orderItems:
             qty = item["qty"] 
             freeQty = item["freeQty"]
