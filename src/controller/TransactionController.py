@@ -155,6 +155,7 @@ class TransactionController:
         self.view.orderLayout.removeWidget(item["card"]["frame"])
         item["card"]["frame"].deleteLater()
         if item in self.orderItems: self.orderItems.remove(item)
+        self.updateTransactionPromo()
         self.updateTotals()
 
     def resetOrder(self):
@@ -188,17 +189,17 @@ class TransactionController:
     # ------------------------------------------------------------------
     # REMOVE PRODUCT FROM ORDER LIST
     # ------------------------------------------------------------------
-    def removeProductFromOrder(self, card):
-        name = card.productName
+    # def removeProductFromOrder(self, card):
+    #     name = card.productName
 
-        # Find and remove matching item
-        for item in self.orderItems:
-            if item["name"] == name:
-                self.view.deleteOrderItem(item)
-                break
+    #     # Find and remove matching item
+    #     for item in self.orderItems:
+    #         if item["name"] == name:
+    #             self.view.deleteOrderItem(item)
+    #             break
 
-        self.updateTransactionPromo()
-        self.updateTotals()
+    #     self.updateTransactionPromo()
+    #     self.updateTotals()
 
 
     # ------------------------------------------------------------------
@@ -405,13 +406,30 @@ class TransactionController:
 
     def updateTransactionPromo(self):
         """Promo harus mengikuti item pertama dalam order overview"""
-        if len(self.orderItems) == 0:
-            self.activeTransactionPromo = None
+        #Cek nama produk dari promo yang sedang aktif
+        if self.activeTransactionPromo.targetProductID:
+            currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
+        elif self.activeTransactionPromo.buyProductID:
+            currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.buyProductID).name
+        else:
             return
-
-        firstItem = self.orderItems[0]
-        product = self.productRepo.getProductByName(firstItem["name"])
-        self.activeTransactionPromo = self.getApplicablePromo(product.productID)
+        
+        #Cari apakah product masih ada di order
+        for item in self.orderItems:
+            if item["name"] == currentPromo:
+                return
+            
+        #Jika produk tidak ditemukan, cari produk lain yang memiliki promo
+        self.activeTransactionPromo = None
+        for item in self.orderItems:
+            activePromo = self.getApplicablePromo(self.productRepo.getProductByName(item["name"]).productID)
+            if activePromo and activePromo.isValid():
+                self.activeTransactionPromo = activePromo
+                if activePromo.promoType == "DISCOUNT":
+                    item["price"] = activePromo.applyPromo(item["price"])
+                elif activePromo.promoType == "buyXGetY":
+                    item["freeQty"] = activePromo.applyPromo(item["qty"])
+                return
 
     def getDataForReport(self, start: datetime, end: datetime):
         return self.transactionRepo.getByDateRange(start, end)
