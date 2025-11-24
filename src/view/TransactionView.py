@@ -24,7 +24,6 @@ class TransactionView(QWidget):
 
         # --- DATA VARIABLES ---
         self.productCards = []
-        self.orderItems = []
         self.paymentMethod = "Cash"
         self.categoryButtons = []
         self.currentTotalValue = 0 
@@ -264,13 +263,6 @@ class TransactionView(QWidget):
 
         mainLayout.addLayout(rightContainer, 35)
         
-        # --- CONNECT SIGNALS ---
-        self.clearAllBtn.clicked.connect(self.resetOrder)
-        
-        # Validasi Pembayaran (Real-time check)
-        self.cashInput.textChanged.connect(self.validatePaymentStatus)
-        self.cardInput.textChanged.connect(self.validatePaymentStatus)
-        
         # Quick Money Logic
         self.btnMoneyPas.clicked.connect(self.setMoneyPas)
         self.btnMoney50.clicked.connect(lambda: self.addQuickMoney(50000))
@@ -356,7 +348,7 @@ class TransactionView(QWidget):
     # =================================================================
     # LOGIC ITEM ORDER
     # =================================================================
-    def appendOrderItem(self, name, price, productPromo=None):
+    def appendOrderItem(self, itemData):
         rowFrame = QFrame()
         rowFrame.setStyleSheet("background-color: white; border-radius: 12px; border: 1px solid #eee;")
         rowFrame.setFixedHeight(100)
@@ -364,14 +356,14 @@ class TransactionView(QWidget):
         layout = QVBoxLayout(rowFrame); layout.setContentsMargins(12, 12, 12, 12); layout.setSpacing(5)
         
         topLayout = QHBoxLayout()
-        nameLabel = QLabel(name); nameLabel.setStyleSheet("font-weight: bold; font-size: 13px; border: none;")
+        nameLabel = QLabel(itemData["name"]); nameLabel.setStyleSheet("font-weight: bold; font-size: 13px; border: none;")
         delBtn = QPushButton("🗑"); delBtn.setFixedSize(25, 25); delBtn.setCursor(QCursor(Qt.PointingHandCursor))
         delBtn.setStyleSheet("color: #d9534f; border: none; background: transparent; font-size: 16px;")
         topLayout.addWidget(nameLabel); topLayout.addStretch(); topLayout.addWidget(delBtn)
         
-        priceInfo = f"Rp {price:,.0f}"
-        if productPromo and productPromo.promoType == "DISCOUNT" and productPromo.isValid(): priceInfo += f" (Disc {productPromo.discountValue}%)"
-        elif productPromo and productPromo.promoType == "buyXGetY" and productPromo.isValid(): priceInfo += f" (B{productPromo.buyQty}G{productPromo.freeQty})"
+        priceInfo = f"Rp {itemData["price"]:,.0f}"
+        if itemData["promo"] and itemData["promo"].promoType == "DISCOUNT" and itemData["promo"].isValid(): priceInfo += f" (Disc {itemData["promo"].discountValue}%)"
+        elif itemData["promo"] and itemData["promo"].promoType == "buyXGetY" and itemData["promo"].isValid(): priceInfo += f" (B{itemData["promo"].buyQty}G{itemData["promo"].freeQty})"
         lblUnitPrice = QLabel(priceInfo); lblUnitPrice.setStyleSheet("color: gray; font-size: 11px; border: none;")
 
         btmLayout = QHBoxLayout()
@@ -385,19 +377,14 @@ class TransactionView(QWidget):
         btnPlus.setStyleSheet(f"border:none; background-color: {self.colorPrimary}; color: white; border-radius: 4px;")
         
         qtyLayout.addWidget(btnMinus); qtyLayout.addWidget(qtyLabel); qtyLayout.addWidget(btnPlus)
-        lblTotalItem = QLabel(f"Rp {price:,.0f}"); lblTotalItem.setStyleSheet(f"color: {self.colorPrimary}; font-weight: bold; border: none;")
+        lblTotalItem = QLabel(f"Rp {itemData["price"]:,.0f}"); lblTotalItem.setStyleSheet(f"color: {self.colorPrimary}; font-weight: bold; border: none;")
         btmLayout.addWidget(qtyBox); btmLayout.addStretch(); btmLayout.addWidget(lblTotalItem)
 
         layout.addLayout(topLayout); layout.addWidget(lblUnitPrice); layout.addLayout(btmLayout)
 
         # Dictionary keys and variables now strictly camelCase
-        itemData = {
+        itemCard = {
             "frame": rowFrame,
-            "name": name,
-            "price": price,
-            "qty": 1,
-            "promo": productPromo,
-            "freeQty": 0,
             "qtyLabel": qtyLabel,
             "lblQty": qtyLabel,
             "lblTotalItem": lblTotalItem,
@@ -405,57 +392,23 @@ class TransactionView(QWidget):
             "btnMinus": btnMinus,
             "btnDel": delBtn
         }
+        itemData["card"] = itemCard
 
-        self.orderItems.append(itemData)
         self.orderLayout.addWidget(rowFrame)
         
-        delBtn.clicked.connect(lambda: self.deleteOrderItem(itemData))
-        btnPlus.clicked.connect(lambda: self.changeQty(itemData, 1))
-        btnMinus.clicked.connect(lambda: self.changeQty(itemData, -1))
+    def resetOrder(self, item):
+        self.orderLayout.removeWidget(item["card"]["frame"])
+        item["card"]["frame"].deleteLater()
         
-        # Validasi ulang saat item bertambah
-        self.validatePaymentStatus()
+    def updateQtyItem(self, item):
+        item["card"]["qtyLabel"].setText(str(item["qty"]))
+        
 
-    def changeQty(self, item, delta):
-        newQty = item["qty"] + delta
-        if newQty < 1: return 
-        item["qty"] = newQty
-        item["qtyLabel"].setText(str(newQty))
-        self.updateTotals()
-
-    def deleteOrderItem(self, item):
-        self.orderLayout.removeWidget(item["frame"])
-        item["frame"].deleteLater()
-        if item in self.orderItems: self.orderItems.remove(item)
-        self.updateTotals()
-
-    def resetOrder(self):
-        for item in self.orderItems:
-            self.orderLayout.removeWidget(item["frame"])
-            item["frame"].deleteLater()
-        self.orderItems.clear()
-        self.updateTotals()
-
-    def updateTotals(self):
-        subtotal = 0
-        for item in self.orderItems:
-            qty = item["qty"]; price = item["price"]; promo = item.get("promo"); paidQty = qty
-            if promo and promo.promoType == "buyXGetY" and promo.isValid():
-                groupSize = promo.buyQty + promo.freeQty
-                numGroups = qty // groupSize
-                totalFreeItems = numGroups * promo.freeQty
-                paidQty = qty - totalFreeItems
-            
-            rowTotal = price * paidQty
-            item["lblTotalItem"].setText(f"Rp {rowTotal:,.0f}")
-            subtotal += rowTotal
-
+    def updateTotals(self, subtotal):
         self.currentTotalValue = subtotal
         self.subtotalLabel.setText(f"Rp {subtotal:,.0f}")
         self.totalAmountLabel.setText(f"Rp {subtotal:,.0f}")
         
-        self.validatePaymentStatus()
-
     # =================================================================
     # PAYMENT & VALIDATION LOGIC
     # =================================================================
@@ -478,9 +431,6 @@ class TransactionView(QWidget):
         else: # E-Wallet
             self.cashContainer.hide()
             self.cardInput.hide()
-            
-        # Panggil Validasi segera saat pindah tab
-        self.validatePaymentStatus()
 
     def addQuickMoney(self, amount):
         currentText = self.cashInput.text()
@@ -492,12 +442,12 @@ class TransactionView(QWidget):
         self.cashInput.setText(str(int(self.currentTotalValue)))
 
     # --- FUNGSI VALIDASI UTAMA ---
-    def validatePaymentStatus(self):
+    def changePaymentStatus(self, orderItems):
         # Default: Disable dulu
         isValid = False
         
         # Cek jika keranjang kosong -> selalu disable
-        if not self.orderItems:
+        if not orderItems:
             self.setConfirmEnabled(False)
             return
 
