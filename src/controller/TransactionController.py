@@ -4,14 +4,16 @@ from src.model.TransactionModel import Transaction, TransactionRepository
 from src.model.ProductModel import Product, ProductRepository
 from src.model.PromoModel import Promo, DiscountPromo, BuyXGetYPromo, PromoRepository
 from src.controller.ReceiptController import printTransaction
+from src.view.TransactionView import TransactionView
 
 class TransactionController:
-    def __init__(self, view):
+    def __init__(self, view: TransactionView):
         self.view = view
         self.transactionRepo = TransactionRepository()
         self.productRepo = ProductRepository()
         self.promoRepo = PromoRepository()
         self.activeTransactionPromo = None
+        self.orderItems = []
 
         # Initialize dummy products if database is empty
         if self.productRepo.countProducts() == 0:
@@ -28,6 +30,13 @@ class TransactionController:
         self.view.searchBox.textChanged.connect(self.applyFilter)
         self.loadExistingOrders()
 
+        # --- CONNECT SIGNALS ---
+        self.view.clearAllBtn.clicked.connect(self.resetOrder)
+        
+        # Validasi Pembayaran (Real-time check)
+        self.view.cashInput.textChanged.connect(self.validatePaymentStatus)
+        self.view.cardInput.textChanged.connect(self.validatePaymentStatus)
+        
         # Default category state
         self.view.selectCategory("All")
         self.view.filterProducts("All")
@@ -40,9 +49,9 @@ class TransactionController:
         self.view.clearMemberBtn.clicked.connect(self.clearMember)
 
         # Payment method selection
-        self.view.cashBtn.clicked.connect(lambda: self.view.selectMethod(self.view.cashBtn))
-        self.view.cardBtn.clicked.connect(lambda: self.view.selectMethod(self.view.cardBtn))
-        self.view.ewalletBtn.clicked.connect(lambda: self.view.selectMethod(self.view.ewalletBtn))
+        self.view.cashBtn.clicked.connect(lambda: self.selectMethod(self.view.cashBtn))
+        self.view.cardBtn.clicked.connect(lambda: self.selectMethod(self.view.cardBtn))
+        self.view.ewalletBtn.clicked.connect(lambda: self.selectMethod(self.view.ewalletBtn))
 
         # Confirm payment button
         self.view.confirmBtn.clicked.connect(self.confirmPayment)
@@ -101,7 +110,7 @@ class TransactionController:
         # ===========================
         # Jika item sudah ada → tambah qty
         # ===========================
-        for item in self.view.orderItems:
+        for item in self.orderItems:
             if item["name"] == name:
                 item["qty"] += 1
 
@@ -110,17 +119,68 @@ class TransactionController:
                     bonus = promo.applyPromo(item["qty"])
                     item["freeQty"] = bonus
 
-
-                item["qtyLabel"].setText(str(item["qty"]))
-                self.view.updateTotals()
+                self.view.updateQtyItem(item)
+                self.updateTotals()
                 return
 
         productPromo = self.getApplicablePromo(product.productID)
-        self.view.appendOrderItem(name, finalPrice, productPromo)
+        itemData = {
+            "name": name,
+            "price": finalPrice,
+            "qty": 1,
+            "promo": productPromo,
+            "freeQty": 0,
+            "card": None
+        }
+        self.view.appendOrderItem(itemData)
+        self.orderItems.append(itemData)
+        
+        # Validasi ulang saat item bertambah
+        self.validatePaymentStatus()
+                
+        itemData["card"]["btnDel"].clicked.connect(lambda: self.deleteOrderItem(itemData))
+        itemData["card"]["btnDel"].clicked.connect(lambda: self.changeQty(itemData, 1))
+        itemData["card"]["btnDel"].clicked.connect(lambda: self.changeQty(itemData, -1))
 
-        self.view.updateTotals()
+        self.updateTotals()
+        
+    def changeQty(self, item, delta):
+        newQty = item["qty"] + delta
+        if newQty < 1: return 
+        item["qty"] = newQty
+        item["card"]["qtyLabel"].setText(str(newQty))
+        self.updateTotals()
 
+    def deleteOrderItem(self, item):
+        self.view.orderLayout.removeWidget(item["card"]["frame"])
+        item["card"]["frame"].deleteLater()
+        if item in self.orderItems: self.orderItems.remove(item)
+        self.updateTotals()
 
+    def resetOrder(self):
+        for item in self.orderItems:
+            self.view.resetOrder(item)
+        self.orderItems.clear()
+        self.activeTransactionPromo = None
+        self.updateTotals()
+
+    def updateTotals(self):
+        subtotal = 0
+        for item in self.orderItems:
+            qty = item["qty"]; price = item["price"]; promo = item.get("promo"); paidQty = qty
+            if promo and promo.promoType == "buyXGetY" and promo.isValid():
+                groupSize = promo.buyQty + promo.freeQty
+                numGroups = qty // groupSize
+                totalFreeItems = numGroups * promo.freeQty
+                paidQty = qty - totalFreeItems
+            
+            rowTotal = price * paidQty
+            item["card"]["lblTotalItem"].setText(f"Rp {rowTotal:,.0f}")
+            subtotal += rowTotal
+            
+        self.validatePaymentStatus()
+        self.view.updateTotals(subtotal)
+         
     # ------------------------------------------------------------------
     # REMOVE PRODUCT FROM ORDER LIST
     # ------------------------------------------------------------------
@@ -128,18 +188,25 @@ class TransactionController:
         name = card.productName
 
         # Find and remove matching item
-        for item in self.view.orderItems:
+        for item in self.orderItems:
             if item["name"] == name:
                 self.view.deleteOrderItem(item)
                 break
 
         self.updateTransactionPromo()
-        self.view.updateTotals()
+        self.updateTotals()
 
 
     # ------------------------------------------------------------------
     # PAYMENT METHOD SELECTION
     # ------------------------------------------------------------------
+    def selectMethod(self, btn):
+        self.view.selectMethod(btn)  
+        self.validatePaymentStatus()
+
+    def validatePaymentStatus(self):
+        self.view.changePaymentStatus(self.orderItems)
+        
     def selectPayment(self, method):
         self.view.paymentMethod = method
 
@@ -156,7 +223,7 @@ class TransactionController:
         subtotal = 0
         promo = self.activeTransactionPromo
 
-        for item in self.view.orderItems:
+        for item in self.orderItems:
             # Ambil data segar dari ProductRepo untuk harga dasar yang valid
             product = self.productRepo.getProductByName(item["name"])
             basePrice = product.price
@@ -192,13 +259,13 @@ class TransactionController:
     # CONFIRM PAYMENT (Update)
     # ------------------------------------------------------------------
     def confirmPayment(self):
-        if len(self.view.orderItems) == 0:
+        if len(self.orderItems) == 0:
             print("Order kosong!")
             return
 
         # 1. Buat list product ID
         products = []
-        for item in self.view.orderItems:
+        for item in self.orderItems:
             product = self.productRepo.getProductByName(item["name"])
             for i in range(item["qty"]):
                 products.append(product.productID)
@@ -218,7 +285,6 @@ class TransactionController:
             date=datetime.now()
         )
 
-        self.activeTransactionPromo = None
         self.transactionRepo.insertTransaction(transaction)
 
         # Ambil transaksi terakhir
@@ -230,8 +296,8 @@ class TransactionController:
         print("Transaksi berhasil disimpan!")
 
         # Reset UI
-        self.view.resetOrder()
-        self.view.updateTotals()
+        self.resetOrder()
+        self.updateTotals()
 
 
     # ------------------------------------------------------------------
@@ -334,11 +400,11 @@ class TransactionController:
 
     def updateTransactionPromo(self):
         """Promo harus mengikuti item pertama dalam order overview"""
-        if len(self.view.orderItems) == 0:
+        if len(self.orderItems) == 0:
             self.activeTransactionPromo = None
             return
 
-        firstItem = self.view.orderItems[0]
+        firstItem = self.orderItems[0]
         product = self.productRepo.getProductByName(firstItem["name"])
         self.activeTransactionPromo = self.getApplicablePromo(product.productID)
 
