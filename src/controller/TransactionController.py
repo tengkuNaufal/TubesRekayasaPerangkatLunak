@@ -139,8 +139,8 @@ class TransactionController:
         self.validatePaymentStatus()
                 
         itemData["card"]["btnDel"].clicked.connect(lambda: self.deleteOrderItem(itemData))
-        itemData["card"]["btnDel"].clicked.connect(lambda: self.changeQty(itemData, 1))
-        itemData["card"]["btnDel"].clicked.connect(lambda: self.changeQty(itemData, -1))
+        itemData["card"]["btnPlus"].clicked.connect(lambda: self.changeQty(itemData, 1))
+        itemData["card"]["btnMinus"].clicked.connect(lambda: self.changeQty(itemData, -1))
 
         self.updateTotals()
         
@@ -148,7 +148,11 @@ class TransactionController:
         newQty = item["qty"] + delta
         if newQty < 1: return 
         item["qty"] = newQty
-        item["card"]["qtyLabel"].setText(str(newQty))
+        promo = self.getApplicablePromo(self.productRepo.getProductByName(item["name"]).productID)
+        if promo and promo.promoType == "buyXGetY":
+            bonus = promo.applyPromo(item["qty"])
+            item["freeQty"] = bonus
+        self.view.updateQtyItem(item)
         self.updateTotals()
 
     def deleteOrderItem(self, item):
@@ -167,6 +171,7 @@ class TransactionController:
         self.updateTotals()
 
     def updateTotals(self):
+        self.total = 0
         for item in self.orderItems:
             qty = item["qty"] 
             freeQty = item["freeQty"]
@@ -407,6 +412,8 @@ class TransactionController:
     def updateTransactionPromo(self):
         """Promo harus mengikuti item pertama dalam order overview"""
         #Cek nama produk dari promo yang sedang aktif
+        if not self.activeTransactionPromo:
+            return
         if self.activeTransactionPromo.targetProductID:
             currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
         elif self.activeTransactionPromo.buyProductID:
