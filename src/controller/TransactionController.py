@@ -14,6 +14,7 @@ class TransactionController:
         self.promoRepo = PromoRepository()
         self.activeTransactionPromo = None
         self.orderItems = []
+        self.total = 0
 
         # Initialize dummy products if database is empty
         if self.productRepo.countProducts() == 0:
@@ -97,7 +98,7 @@ class TransactionController:
 
 
         # ===========================
-        # 1. DISCOUNT PROMO
+        # DISCOUNT PROMO
         # ===========================
         if promo and promo.promoType == "DISCOUNT" and \
             promo.targetProductID == product.productID and \
@@ -118,7 +119,6 @@ class TransactionController:
                 if promo and promo.promoType == "buyXGetY" and promo.buyProductID == product.productID and promo.isValid():
                     bonus = promo.applyPromo(item["qty"])
                     item["freeQty"] = bonus
-
                 self.view.updateQtyItem(item)
                 self.updateTotals()
                 return
@@ -162,24 +162,28 @@ class TransactionController:
             self.view.resetOrder(item)
         self.orderItems.clear()
         self.activeTransactionPromo = None
+        self.total = 0
         self.updateTotals()
 
     def updateTotals(self):
-        subtotal = 0
         for item in self.orderItems:
-            qty = item["qty"]; price = item["price"]; promo = item.get("promo"); paidQty = qty
-            if promo and promo.promoType == "buyXGetY" and promo.isValid():
-                groupSize = promo.buyQty + promo.freeQty
-                numGroups = qty // groupSize
-                totalFreeItems = numGroups * promo.freeQty
-                paidQty = qty - totalFreeItems
+            qty = item["qty"] 
+            freeQty = item["freeQty"]
+            price = item["price"]
+            promo = item["promo"]
+            paidQty = qty - freeQty
+            # if promo and promo.promoType == "buyXGetY" and promo.isValid():
+            #     groupSize = promo.buyQty + promo.freeQty
+            #     numGroups = qty // groupSize
+            #     totalFreeItems = numGroups * promo.freeQty
+            #     paidQty = qty - totalFreeItems
             
             rowTotal = price * paidQty
             item["card"]["lblTotalItem"].setText(f"Rp {rowTotal:,.0f}")
-            subtotal += rowTotal
+            self.total += rowTotal
             
         self.validatePaymentStatus()
-        self.view.updateTotals(subtotal)
+        self.view.updateTotals(self.total)
          
     # ------------------------------------------------------------------
     # REMOVE PRODUCT FROM ORDER LIST
@@ -219,41 +223,42 @@ class TransactionController:
     # ------------------------------------------------------------------
     # CALCULATE TOTAL LOGIC
     # ------------------------------------------------------------------
-    def calculateTotal(self):
-        subtotal = 0
-        promo = self.activeTransactionPromo
+    # def calculateTotal(self):
+        # subtotal = 0
+        # promo = self.activeTransactionPromo
 
-        for item in self.orderItems:
-            # Ambil data segar dari ProductRepo untuk harga dasar yang valid
-            product = self.productRepo.getProductByName(item["name"])
-            basePrice = product.price
-            qty = item["qty"]
+        # for item in self.orderItems:
+        #     #
+        #     # Ambil data segar dari ProductRepo untuk harga dasar yang valid
+        #     product = self.productRepo.getProductByName(item["name"])
+        #     basePrice = product.price
+        #     qty = item["qty"]
             
-            finalLinePrice = 0
+        #     finalLinePrice = 0
 
-            # Cek Promo DISCOUNT
-            if promo and promo.promoType == "DISCOUNT" and \
-               promo.targetProductID == product.productID and promo.isValid():
+        #     # Cek Promo DISCOUNT
+        #     if promo and promo.promoType == "DISCOUNT" and \
+        #        promo.targetProductID == product.productID and promo.isValid():
                 
-                discountedPrice = promo.applyPromo(basePrice)
-                finalLinePrice = discountedPrice * qty
+        #         discountedPrice = promo.applyPromo(basePrice)
+        #         finalLinePrice = discountedPrice * qty
 
-            # Cek Promo BUY X GET Y
-            elif promo and promo.promoType == "buyXGetY" and \
-                 promo.buyProductID == product.productID and promo.isValid():
+        #     # Cek Promo BUY X GET Y
+        #     elif promo and promo.promoType == "buyXGetY" and \
+        #          promo.buyProductID == product.productID and promo.isValid():
                 
-                # Hitung ulang jumlah barang gratis berdasarkan Qty sekarang
-                freeQty = promo.applyPromo(qty)
-                paidQty = qty - freeQty
-                finalLinePrice = basePrice * paidQty
+        #         # Hitung ulang jumlah barang gratis berdasarkan Qty sekarang
+        #         freeQty = promo.applyPromo(qty)
+        #         paidQty = qty - freeQty
+        #         finalLinePrice = basePrice * paidQty
             
-            # Harga Normal
-            else:
-                finalLinePrice = basePrice * qty
+        #     # Harga Normal
+        #     else:
+        #         finalLinePrice = basePrice * qty
 
-            subtotal += finalLinePrice
+        #     subtotal += finalLinePrice
 
-        return subtotal
+        # return self.total
 
     # ------------------------------------------------------------------
     # CONFIRM PAYMENT (Update)
@@ -271,7 +276,7 @@ class TransactionController:
                 products.append(product.productID)
 
         # 2. Hitung total (Panggil fungsi revisi di atas)
-        totalPayment = self.calculateTotal()
+        totalPayment = self.total
 
         # 3. Simpan transaksi
         transaction = Transaction(
