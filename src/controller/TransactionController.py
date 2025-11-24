@@ -148,7 +148,11 @@ class TransactionController:
         newQty = item["qty"] + delta
         if newQty < 1: return 
         item["qty"] = newQty
-        item["card"]["qtyLabel"].setText(str(newQty))
+        promo = self.getApplicablePromo(self.productRepo.getProductByName(item["name"]).productID)
+        if promo and promo.promoType == "buyXGetY":
+            bonus = promo.applyPromo(item["qty"])
+            item["freeQty"] = bonus
+        self.view.updateQtyItem(item)
         self.updateTotals()
 
     def deleteOrderItem(self, item):
