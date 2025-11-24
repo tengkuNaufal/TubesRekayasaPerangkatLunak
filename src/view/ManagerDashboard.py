@@ -3,8 +3,11 @@ from PyQt5.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QCursor
 
-from .FormEmployee import FormEmployee
-from ..controller.EmployeeController import EmployeeController 
+from src.view.FormEmployee import FormEmployee
+from src.view.PromoView import PromoView
+from src.controller.EmployeeController import EmployeeController 
+from src.controller.InventoryController import InventoryController
+from src.controller.PromoController import PromoController
 
 class DashboardCard(QFrame):
     def __init__(self, title, subtitle, iconText, callback=None):
@@ -58,10 +61,21 @@ class ManagerDashboard(QMainWindow):
         self.user = user
         self.logoutCallback = logoutCallback
         self.empController = EmployeeController()
+        self.invController = None 
         self.setWindowTitle("Cashync Manager Panel")
         self.resize(1200, 800) 
         self.setStyleSheet("background-color: #fcf8f5;") 
         self.initUI()
+
+    def openPromoManager(self):
+        self.promoWindow = PromoView()
+        self.promoCtrl = PromoController(self.promoWindow)
+        self.promoWindow.show()
+    
+    def openInventoryManager(self):
+        self.invController = InventoryController()
+        self.invView = self.invController.get_view()
+        self.invView.show()
 
     def initUI(self):
         centralWidget = QWidget()
@@ -93,8 +107,8 @@ class ManagerDashboard(QMainWindow):
         gridLayout = QGridLayout(); gridLayout.setSpacing(25) 
         self.cardEmp = DashboardCard("Employee Management", "Manage staff data and roles", "👥", self.openEmployeeManager)
         self.cardProd = DashboardCard("Product & Price Control", "View/edit product details and pricing", "🏷️", self.showNotImplemented)
-        self.cardInv = DashboardCard("Inventory Management", "Manage stock, restock levels", "📦", self.showNotImplemented)
-        self.cardPromo = DashboardCard("Promotion Management", "Create/edit discount promos", "🎁", self.showNotImplemented)
+        self.cardInv = DashboardCard("Inventory Management", "Manage stock, restock levels", "📦", self.openInventoryManager)
+        self.cardPromo = DashboardCard("Promotion Management", "Create/edit discount promos", "🎁", self.openPromoManager)
         self.cardReport = DashboardCard("Reports & Analytics", "Access sales and profit insights", "📊", self.showNotImplemented)
         self.cardSetting = DashboardCard("System Settings", "Backup data, user permissions", "⚙️", self.showNotImplemented)
 

@@ -1,7 +1,7 @@
 from PyQt5.QtWidgets import QMessageBox
 from PyQt5.QtCore import QDate
-from model.PromoModel import PromoRepository, DiscountPromo, BuyXGetYPromo
-from view.PromoView import PromoForm
+from src.model.PromoModel import PromoRepository, DiscountPromo, BuyXGetYPromo
+from src.view.PromoView import PromoForm
 
 class PromoController:
     def __init__(self, view):
