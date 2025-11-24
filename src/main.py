@@ -34,13 +34,13 @@ def main():
         if userModel.role == "Manager":
             window = ManagerDashboard(userModel, onLogout)
         elif userModel.role == "Cashier":
-            view = TransactionView(onLogout)  # PASS CALLBACK HERE
+            view = TransactionView(onLogout)  
             controller = TransactionController(view)
             view.show()
             app.activeWindow = view
             return
         else:
-            view = TransactionView(onLogout)  # PASS CALLBACK HERE TOO
+            view = TransactionView(onLogout)  
             controller = TransactionController(view)
             view.show()
             app.activeWindow = view

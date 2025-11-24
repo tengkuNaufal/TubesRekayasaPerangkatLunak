@@ -1,7 +1,7 @@
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
     QScrollArea, QFrame, QGridLayout, QGraphicsDropShadowEffect, QSizePolicy,
-    QSpacerItem, QToolButton, QAbstractScrollArea
+    QSpacerItem, QToolButton, QAbstractScrollArea, QStackedWidget
 )
 from PyQt5.QtGui import QPixmap, QCursor, QIcon, QColor, QIntValidator
 from PyQt5.QtCore import Qt, QSize
@@ -107,32 +107,94 @@ class TransactionView(QWidget):
         rightContainer = QVBoxLayout()
         rightContainer.setSpacing(15)
         
-        # --- Member Info ---
+        # --- Member Info (UPDATED IMPLEMENTATION) ---
         memberBox = QFrame()
         memberBox.setStyleSheet(f"background-color: {self.colorPrimary}; border-radius: 15px;")
-        memberBox.setFixedHeight(70)
+        memberBox.setFixedHeight(90) # Sedikit diperbesar agar nyaman untuk input
         self.addShadow(memberBox)
         
-        mbLayout = QHBoxLayout(memberBox)
-        mbLayout.setContentsMargins(20, 10, 20, 10)
+        mbLayout = QVBoxLayout(memberBox)
+        mbLayout.setContentsMargins(15, 10, 15, 10)
         
-        mbInfo = QVBoxLayout()
-        mbLblTitle = QLabel("Member")
-        mbLblTitle.setStyleSheet("color: #A0Ceb6; font-size: 10px;")
-        self.memberLabel = QLabel("Ashkar")
-        self.memberLabel.setStyleSheet("color: white; font-size: 16px; font-weight: bold;")
-        mbInfo.addWidget(mbLblTitle)
-        mbInfo.addWidget(self.memberLabel)
+        # Title Label
+        lblTitle = QLabel("Member Information")
+        lblTitle.setStyleSheet("color: #A0Ceb6; font-size: 11px; font-weight: 600;")
+        mbLayout.addWidget(lblTitle)
+
+        # Kita gunakan QStackedWidget untuk menukar antara Input dan Display
+        self.memberStack = QStackedWidget()
         
-        self.clearMemberBtn = QPushButton("Clear")
-        self.clearMemberBtn.setCursor(QCursor(Qt.PointingHandCursor))
-        self.clearMemberBtn.setStyleSheet("""
-            QPushButton { color: white; border: 1px solid rgba(255,255,255,0.5); border-radius: 10px; padding: 5px 15px; font-size: 11px;}
-            QPushButton:hover { background-color: rgba(255,255,255,0.1); }
+        # --- STATE 1: Input Mode (Belum ada member) ---
+        self.pageInput = QWidget()
+        inputLayout = QHBoxLayout(self.pageInput)
+        inputLayout.setContentsMargins(0, 0, 0, 0)
+        inputLayout.setSpacing(8)
+
+        self.memberInput = QLineEdit()
+        self.memberInput.setPlaceholderText("No. HP / Nama Member...")
+        self.memberInput.setStyleSheet("""
+            QLineEdit { 
+                border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; 
+                padding: 5px 10px; color: white; background-color: rgba(255,255,255,0.1); 
+                font-size: 13px;
+            }
+            QLineEdit::placeholder { color: rgba(255,255,255,0.5); }
+            QLineEdit:focus { border: 1px solid #FFC107; background-color: rgba(255,255,255,0.2); }
         """)
-        mbLayout.addLayout(mbInfo)
-        mbLayout.addStretch()
-        mbLayout.addWidget(self.clearMemberBtn)
+        
+        # Tombol Plus (+)
+        self.btnAddMember = QPushButton("+")
+        self.btnAddMember.setFixedSize(35, 30)
+        self.btnAddMember.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnAddMember.setToolTip("Tambah Member Baru")
+        self.btnAddMember.setStyleSheet(f"""
+            QPushButton {{ 
+                background-color: {self.colorAccent}; color: {self.colorPrimary}; 
+                border-radius: 8px; font-weight: bold; font-size: 18px; border: none; 
+            }}
+            QPushButton:hover {{ background-color: #FFD54F; }}
+        """)
+
+        inputLayout.addWidget(self.memberInput)
+        inputLayout.addWidget(self.btnAddMember)
+        
+        # --- STATE 2: Display Mode (Member terpilih) ---
+        self.pageDisplay = QWidget()
+        displayLayout = QHBoxLayout(self.pageDisplay)
+        displayLayout.setContentsMargins(0, 0, 0, 0)
+
+        # Info Nama & Poin
+        infoVBox = QVBoxLayout()
+        infoVBox.setSpacing(0)
+        self.lblMemberName = QLabel("-")
+        self.lblMemberName.setStyleSheet("color: white; font-size: 16px; font-weight: bold;")
+        self.lblMemberPoint = QLabel("Points: 0")
+        self.lblMemberPoint.setStyleSheet(f"color: {self.colorAccent}; font-size: 12px; font-weight: 600;")
+        infoVBox.addWidget(self.lblMemberName)
+        infoVBox.addWidget(self.lblMemberPoint)
+
+        # Tombol Remove (X)
+        self.btnRemoveMember = QPushButton("✕")
+        self.btnRemoveMember.setFixedSize(30, 30)
+        self.btnRemoveMember.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnRemoveMember.setToolTip("Hapus Member dari Transaksi")
+        self.btnRemoveMember.setStyleSheet("""
+            QPushButton { 
+                background-color: rgba(255,255,255,0.15); color: white; 
+                border-radius: 15px; font-weight: bold; border: none; font-size: 12px;
+            }
+            QPushButton:hover { background-color: #d9534f; }
+        """)
+
+        displayLayout.addLayout(infoVBox)
+        displayLayout.addStretch()
+        displayLayout.addWidget(self.btnRemoveMember)
+
+        # Add pages to stack
+        self.memberStack.addWidget(self.pageInput)   # Index 0
+        self.memberStack.addWidget(self.pageDisplay) # Index 1
+
+        mbLayout.addWidget(self.memberStack)
         rightContainer.addWidget(memberBox)
 
         # --- Order Header ---
@@ -361,9 +423,9 @@ class TransactionView(QWidget):
         delBtn.setStyleSheet("color: #d9534f; border: none; background: transparent; font-size: 16px;")
         topLayout.addWidget(nameLabel); topLayout.addStretch(); topLayout.addWidget(delBtn)
         
-        priceInfo = f"Rp {itemData["price"]:,.0f}"
-        if itemData["promo"] and itemData["promo"].promoType == "DISCOUNT" and itemData["promo"].isValid(): priceInfo += f" (Disc {itemData["promo"].discountValue}%)"
-        elif itemData["promo"] and itemData["promo"].promoType == "buyXGetY" and itemData["promo"].isValid(): priceInfo += f" (B{itemData["promo"].buyQty}G{itemData["promo"].freeQty})"
+        priceInfo = f"Rp {itemData['price']:,.0f}"
+        if itemData["promo"] and itemData["promo"].promoType == "DISCOUNT" and itemData["promo"].isValid(): priceInfo += f" (Disc {itemData['promo'].discountValue}%)"
+        elif itemData["promo"] and itemData["promo"].promoType == "buyXGetY" and itemData["promo"].isValid(): priceInfo += f" (B{itemData['promo'].buyQty}G{itemData['promo'].freeQty})"
         lblUnitPrice = QLabel(priceInfo); lblUnitPrice.setStyleSheet("color: gray; font-size: 11px; border: none;")
 
         btmLayout = QHBoxLayout()
@@ -377,7 +439,7 @@ class TransactionView(QWidget):
         btnPlus.setStyleSheet(f"border:none; background-color: {self.colorPrimary}; color: white; border-radius: 4px;")
         
         qtyLayout.addWidget(btnMinus); qtyLayout.addWidget(qtyLabel); qtyLayout.addWidget(btnPlus)
-        lblTotalItem = QLabel(f"Rp {itemData["price"]:,.0f}"); lblTotalItem.setStyleSheet(f"color: {self.colorPrimary}; font-weight: bold; border: none;")
+        lblTotalItem = QLabel(f"Rp {itemData['price']:,.0f}"); lblTotalItem.setStyleSheet(f"color: {self.colorPrimary}; font-weight: bold; border: none;")
         btmLayout.addWidget(qtyBox); btmLayout.addStretch(); btmLayout.addWidget(lblTotalItem)
 
         layout.addLayout(topLayout); layout.addWidget(lblUnitPrice); layout.addLayout(btmLayout)
