@@ -1,148 +1,131 @@
-from tkinter import messagebox
-import sqlite3
-from model.Database import getConnection
-from model.PromoModel import DiscountPromo, BuyXGetYPromo, Promo
+from PyQt5.QtWidgets import QMessageBox
+from PyQt5.QtCore import QDate
+from model.PromoModel import PromoRepository, DiscountPromo, BuyXGetYPromo
+from view.PromoView import PromoForm
 
 class PromoController:
     def __init__(self, view):
         self.view = view
-        
-        # --- Binding Tombol ---
-        self.view.btn_save.config(command=self.add_promo)
-        self.view.btn_update.config(command=self.update_promo)
-        self.view.btn_cari.config(command=self.search_promo)
-        self.view.btn_clear.config(command=self.view.clear_form)
-        
-        # --- Binding Event ---
-        # Saat user pilih tipe di combobox, ubah form input bawahnya
-        self.view.combo_type.bind("<<ComboboxSelected>>", self.on_type_changed)
-        # Saat tabel diklik, isi form
-        self.view.tree.bind("<<TreeviewSelect>>", self.on_select_item)
-        
-        self.refresh_table()
+        self.repo = PromoRepository()
 
-    def refresh_table(self):
-        """Ambil semua promo dan format untuk tabel"""
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM promos")
-        rows = cursor.fetchall()
-        conn.close()
-        
-        display_data = []
-        for r in rows:
-            # Mapping kolom DB (sesuai PromoModel):
-            # 0:id, 1:name, 2:type, 3:start, 4:end, 5:active, 
-            # 6:disc_type, 7:disc_val, 8:buy_qty, 9:free_qty, 10:free_prod
-            
-            p_id, name, p_type, start, end = r[0], r[1], r[2], r[3], r[4]
-            
-            # Buat string detail agar user mudah membaca
-            detail = ""
-            if p_type == "DISCOUNT":
-                detail = f"Diskon {r[7]} ({r[6]})" 
-            elif p_type == "BUY_X_GET_Y":
-                detail = f"Beli {r[8]} Gratis {r[9]} {r[10]}"
-            
-            display_data.append((p_id, name, p_type, start, end, detail))
-            
-        self.view.set_table_data(display_data)
+        # Signal Connection
+        self.view.btn_add.clicked.connect(self.open_add_form)
+        self.view.btn_refresh.clicked.connect(self.load_data)
+        self.view.btn_delete.clicked.connect(self.delete_promo)
+        self.view.btn_edit.clicked.connect(self.open_edit_form)
 
-    def on_type_changed(self, event):
-        """Ganti inputan sesuai tipe promo"""
-        tipe = self.view.var_type.get()
-        if tipe == "DISCOUNT":
-            self.view.show_discount_inputs()
-        elif tipe == "BUY_X_GET_Y":
-            self.view.show_bogo_inputs()
+        self.load_data()
 
-    def _create_model_from_form(self):
-        """Helper: Membuat objek Model yang sesuai dari input form"""
-        data = self.view.get_form_data()
-        
-        # Validasi ID
+    def load_data(self):
+        promos = self.repo.getAllPromos()
+        table_rows = []
+        for p in promos:
+            status = "Aktif" if p.isActive else "Non-Aktif"
+            periode = f"{p.startDate}\ns/d {p.endDate}" # Newline biar rapi di tabel
+            
+            detail = "-"
+            if p.promoType == "DISCOUNT":
+                sym = "%" if p.discountType == "PERCENT" else " IDR"
+                detail = f"Diskon {p.discountValue}{sym}"
+            elif p.promoType == "buyXGetY":
+                detail = f"Beli {p.buyQty} Gratis {p.freeQty}"
+
+            table_rows.append([p.promoID, p.name, p.promoType, periode, status, detail])
+            
+        self.view.set_table_data(table_rows)
+
+    def open_add_form(self):
+        form = PromoForm()
+        if form.exec_():
+            self.save_promo(form.get_data())
+
+    def save_promo(self, data):
         try:
-            pid = int(data['id'])
-        except ValueError:
-            messagebox.showwarning("Error", "ID Promo harus angka!")
-            return None
-
-        if data['type'] == "DISCOUNT":
-            return DiscountPromo(pid, data['name'], data['start'], data['end'], True, 
-                                 data['disc_type'], data['disc_val'])
-        elif data['type'] == "BUY_X_GET_Y":
-            return BuyXGetYPromo(pid, data['name'], data['start'], data['end'], True,
-                                 data['buy_qty'], data['free_qty'], data['free_prod'])
-        else:
-            messagebox.showwarning("Pilih Tipe", "Silakan pilih Tipe Promo!")
-            return None
-
-    def add_promo(self):
-        promo = self._create_model_from_form()
-        if promo:
-            try:
-                promo.add_promo()
-                messagebox.showinfo("Sukses", "Promo berhasil ditambahkan!")
-                self.refresh_table()
-                self.view.clear_form()
-            except Exception as e:
-                messagebox.showerror("Gagal", f"Gagal menyimpan: {e}")
-
-    def update_promo(self):
-        # Pastikan ID ada di DB
-        data = self.view.get_form_data()
-        if not data['id']: 
-            return
+            if not data['name']: return
             
-        promo = self._create_model_from_form()
-        if promo:
-            # Gunakan save_state untuk update
-            promo.save_state()
-            messagebox.showinfo("Sukses", "Promo berhasil diupdate!")
-            self.refresh_table()
-            self.view.clear_form()
-
-    def search_promo(self):
-        id_input = self.view.var_id.get()
-        if not id_input.isdigit():
-            messagebox.showwarning("Error", "Masukkan ID angka!")
-            return
-
-        conn = sqlite3.connect(getConnection())
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM promos WHERE promo_id = ?", (id_input,))
-        row = cursor.fetchone()
-        conn.close()
-
-        if row:
-            # Isi form dengan data dari DB
-            # Row: 0:id, 1:name, 2:type, 3:start, 4:end ...
-            self.view.var_name.set(row[1])
-            self.view.var_type.set(row[2])
-            self.view.var_start.set(row[3])
-            self.view.var_end.set(row[4])
+            promo = None
+            if data['type'] == "DISCOUNT":
+                promo = DiscountPromo(
+                    name=data['name'], startDate=data['start'], endDate=data['end'],
+                    isActive=data['active'], discountType=data['disc_type'],
+                    discountValue=data['disc_val'], targetProductID=data['target_pid']
+                )
+            elif data['type'] == "buyXGetY":
+                promo = BuyXGetYPromo(
+                    name=data['name'], startDate=data['start'], endDate=data['end'],
+                    isActive=data['active'], buyQty=data['buy_qty'], freeQty=data['free_qty'],
+                    buyProductID=data['buy_pid'], freeProductID=data['free_pid']
+                )
             
-            # Trigger perubahan UI dinamis
-            self.on_type_changed(None)
-            
-            # Isi data child
-            if row[2] == "DISCOUNT":
-                self.view.var_disc_type.set(row[6])
-                self.view.var_disc_val.set(row[7])
-            elif row[2] == "BUY_X_GET_Y":
-                self.view.var_buy.set(row[8])
-                self.view.var_free.set(row[9])
-                self.view.var_prod.set(row[10])
+            if promo:
+                self.repo.createPromo(promo)
+                self.load_data()
+                QMessageBox.information(None, "Sukses", "Promo berhasil disimpan.")
                 
-            messagebox.showinfo("Ditemukan", f"Promo '{row[1]}' dimuat.")
-        else:
-            messagebox.showerror("404", "Promo tidak ditemukan")
+        except Exception as e:
+            QMessageBox.critical(None, "Error", str(e))
 
-    def on_select_item(self, event):
-        sel = self.view.tree.selection()
-        if sel:
-            vals = self.view.tree.item(sel)['values']
-            # vals = [ID, Nama, Tipe, Start, End, Detail]
-            self.view.var_id.set(vals[0])
-            # Panggil search agar data lengkap (termasuk data child) terisi
-            self.search_promo()
+    def open_edit_form(self):
+        pid = self.view.get_selected_id()
+        if not pid:
+            QMessageBox.warning(None, "Pilih Data", "Pilih promo yang ingin diedit.")
+            return
+            
+        p = self.repo.getPromoByID(pid)
+        if not p: return
+
+        form = PromoForm(title="Edit Promo")
+        
+        # Populate Data
+        form.inp_id.setText(str(p.promoID))
+        form.inp_name.setText(p.name)
+        form.inp_type.setCurrentText(p.promoType)
+        form.inp_type.setEnabled(False) # Lock type
+        
+        qstart = QDate.fromString(p.startDate, "yyyy-MM-dd")
+        qend = QDate.fromString(p.endDate, "yyyy-MM-dd")
+        form.inp_start.setDate(qstart)
+        form.inp_end.setDate(qend)
+        form.chk_active.setChecked(bool(p.isActive))
+        
+        form.on_type_change(p.promoType) # Trigger UI change
+        
+        if p.promoType == "DISCOUNT":
+            form.inp_disc_type.setCurrentText(p.discountType)
+            form.inp_disc_val.setText(str(p.discountValue))
+            form.inp_target_pid.setText(str(p.targetProductID or 0))
+        elif p.promoType == "buyXGetY":
+            form.inp_buy_qty.setText(str(p.buyQty))
+            form.inp_free_qty.setText(str(p.freeQty))
+            form.inp_buy_pid.setText(str(p.buyProductID or 0))
+            form.inp_free_pid.setText(str(p.freeProductID or 0))
+
+        if form.exec_():
+            self.update_promo(pid, form.get_data())
+
+    def update_promo(self, pid, data):
+        # Logic update mapping sama seperti sebelumnya
+        update_data = {
+            "name": data['name'], "startDate": data['start'], 
+            "endDate": data['end'], "isActive": data['active']
+        }
+        if data['type'] == "DISCOUNT":
+            update_data.update({"discountType": data['disc_type'], 
+                                "discountValue": data['disc_val'], "targetProductID": data['target_pid']})
+        elif data['type'] == "buyXGetY":
+            update_data.update({"buyQty": data['buy_qty'], "freeQty": data['free_qty'],
+                                "buyProductID": data['buy_pid'], "freeProductID": data['free_pid']})
+        
+        self.repo.updatePromo(pid, **update_data)
+        self.load_data()
+        QMessageBox.information(None, "Sukses", "Update berhasil.")
+
+    def delete_promo(self):
+        pid = self.view.get_selected_id()
+        if not pid: return
+        
+        ans = QMessageBox.question(None, "Konfirmasi", "Yakin hapus promo ini?", 
+                                   QMessageBox.Yes | QMessageBox.No)
+        if ans == QMessageBox.Yes:
+            self.repo.deletePromo(pid)
+            self.load_data()

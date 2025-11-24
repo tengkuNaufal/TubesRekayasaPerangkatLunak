@@ -1,5 +1,5 @@
 import sqlite3
-from model.Database import getConnection
+from src.model.Database import getConnection
 from datetime import datetime
 
 
@@ -112,6 +112,7 @@ class BuyXGetYPromo(Promo):
 # ============================================================
 class PromoRepository:
     def __init__(self):
+        self.conn = sqlite3.connect(getConnection())
         self.conn = sqlite3.connect(getConnection())
         self.c = self.conn.cursor()
         self.createTable()

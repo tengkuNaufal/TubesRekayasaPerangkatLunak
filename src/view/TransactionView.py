@@ -1,269 +1,534 @@
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
-    QScrollArea, QFrame, QGridLayout
+    QScrollArea, QFrame, QGridLayout, QGraphicsDropShadowEffect, QSizePolicy,
+    QSpacerItem, QToolButton, QAbstractScrollArea
 )
-from PyQt5.QtGui import QPixmap
-from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QPixmap, QCursor, QIcon, QColor, QIntValidator
+from PyQt5.QtCore import Qt, QSize
 
 class TransactionView(QWidget):
-    def __init__(self):
+    def __init__(self, logoutCallback=None):
         super().__init__()
-        self.setWindowTitle("Cashync POS - Transaction View")
-        self.setStyleSheet(self.styles())
-        self.setMinimumSize(1200, 700)
-
-        self.product_cards = []
-        self.order_items = []
-        self.payment_method = "Cash"
-
-        main_layout = QHBoxLayout(self)
-
-
-        # =============================== LEFT SIDE ===============================
-        left_container = QVBoxLayout()
-
-        self.search_box = QLineEdit()
-        self.search_box.setPlaceholderText("Cari produk...")
-        self.search_box.setObjectName("SearchBox")
-        left_container.addWidget(self.search_box)
-
-        # ================= CATEGORY BUTTONS (DYNAMIC) =================
-        tab_row = QHBoxLayout()
-        self.category_buttons = []
-        self.category_buttons_layout = tab_row
-        left_container.addLayout(tab_row)
-
-        # Product Scroll Area
-        scroll = QScrollArea(); scroll.setWidgetResizable(True)
-        scroll_content = QWidget(); scroll_layout = QGridLayout(scroll_content)
-        self.scroll_layout = scroll_layout
+        self.logoutCallback = logoutCallback
+        self.setWindowTitle("Cashync POS - Cashier Terminal")
+        self.setMinimumSize(1280, 800)
         
-        for btn in self.category_buttons:
-            btn.clicked.connect(lambda _, b=btn: self.filter_products(b.text()))
+        # --- Setup Styling Variable ---
+        self.colorPrimary = "#104E3A"  # Dark Green
+        self.colorAccent = "#FFC107"   # Yellow/Gold
+        self.colorBg = "#F8F9FA"       # Light Gray/White
+        self.colorDanger = "#d9534f"   # Red
+        self.colorDisabled = "#A0A0A0" # Gray for disabled button
+        
+        self.setStyleSheet(f"background-color: {self.colorBg}; font-family: 'Segoe UI', sans-serif;")
 
+        # --- DATA VARIABLES ---
+        self.productCards = []
+        self.paymentMethod = "Cash"
+        self.categoryButtons = []
+        self.currentTotalValue = 0 
 
-        scroll.setWidget(scroll_content)
-        left_container.addWidget(scroll)
+        # --- Main Layout ---
+        mainLayout = QHBoxLayout(self)
+        mainLayout.setContentsMargins(20, 20, 20, 20)
+        mainLayout.setSpacing(25)
 
-        main_layout.addLayout(left_container, 2)
+        # =================================================================
+        # BAGIAN KIRI (CATALOG)
+        # =================================================================
+        leftContainer = QVBoxLayout()
+        leftContainer.setSpacing(20)
 
-        # =============================== RIGHT SIDE ===============================
-        right_container = QVBoxLayout(); right_container.setSpacing(20)
+        # 1. Header
+        headerLayout = QHBoxLayout()
+        logoLabel = QLabel("ca⚡ync")
+        logoLabel.setStyleSheet(f"font-size: 24px; font-weight: 900; color: {self.colorPrimary};")
+        
+        subtitleLayout = QVBoxLayout()
+        titleApp = QLabel("Cashync POS")
+        titleApp.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {self.colorPrimary};")
+        subtitleApp = QLabel("Cashier Terminal")
+        subtitleApp.setStyleSheet("font-size: 12px; color: gray;")
+        subtitleLayout.addWidget(titleApp)
+        subtitleLayout.addWidget(subtitleApp)
+        
+        self.logoutBtn = QPushButton("Logout")
+        self.logoutBtn.setCursor(QCursor(Qt.PointingHandCursor))
+        self.logoutBtn.setStyleSheet("""
+            QPushButton { color: #555; border: none; font-weight: bold; text-align: right; }
+            QPushButton:hover { color: #d9534f; }
+        """)
+        self.logoutBtn.clicked.connect(self.handleLogout)
 
-        # Member Area
-        member_box = QFrame(); member_layout = QVBoxLayout(member_box)
-        self.member_label = QLabel("Member: Ashkar")
-        self.member_label.setObjectName("MemberLabel")
-        member_layout.addWidget(self.member_label)
+        headerLayout.addWidget(logoLabel)
+        headerLayout.addSpacing(10)
+        headerLayout.addLayout(subtitleLayout)
+        headerLayout.addStretch()
+        headerLayout.addWidget(self.logoutBtn)
+        leftContainer.addLayout(headerLayout)
 
-        self.clear_member_btn = QPushButton("Clear")
-        self.clear_member_btn.setObjectName("ClearBtn")
-        member_layout.addWidget(self.clear_member_btn, alignment=Qt.AlignRight)
-        right_container.addWidget(member_box)
+        # 2. Search Bar
+        self.searchBox = QLineEdit()
+        self.searchBox.setPlaceholderText("🔍 Cari produk...")
+        self.searchBox.setFixedHeight(45)
+        self.searchBox.setStyleSheet("""
+            QLineEdit {
+                border: 1px solid #ddd; border-radius: 12px; padding-left: 15px; font-size: 14px; background-color: white;
+            }
+            QLineEdit:focus { border: 1px solid #104E3A; }
+        """)
+        leftContainer.addWidget(self.searchBox)
 
-        # Order Overview Title
-        self.order_title = QLabel("Order Overview")
-        self.order_title.setObjectName("OrderTitle")
-        right_container.addWidget(self.order_title)
+        # 3. Categories
+        self.categoryButtonsLayout = QHBoxLayout()
+        self.categoryButtonsLayout.setSpacing(10)
+        self.categoryButtonsLayout.setAlignment(Qt.AlignLeft)
+        leftContainer.addLayout(self.categoryButtonsLayout)
 
-        # Order list scroll
-        order_scroll = QScrollArea(); order_scroll.setWidgetResizable(True)
-        self.order_content = QWidget(); self.order_layout = QVBoxLayout(self.order_content)
-        order_scroll.setWidget(self.order_content)
-        right_container.addWidget(order_scroll)
+        # 4. Product Grid
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setStyleSheet("QScrollArea { border: none; background-color: transparent; }")
+        scrollContent = QWidget()
+        scrollContent.setStyleSheet("background-color: transparent;")
+        
+        self.scrollLayout = QGridLayout(scrollContent)
+        self.scrollLayout.setSpacing(20)
+        self.scrollLayout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        
+        scroll.setWidget(scrollContent)
+        leftContainer.addWidget(scroll)
 
-        # Subtotal
-        self.subtotal_label = QLabel("Subtotal    Rp 0")
-        self.subtotal_label.setObjectName("SubtotalLabel")
-        right_container.addWidget(self.subtotal_label)
+        mainLayout.addLayout(leftContainer, 65)
 
-        # Total Box
-        total_box = QFrame(); total_layout = QVBoxLayout(total_box)
-        self.total_title = QLabel("Total Pembayaran"); total_layout.addWidget(self.total_title)
-        self.total_amount_label = QLabel("Rp 0")
-        self.total_amount_label.setObjectName("TotalAmount")
-        total_layout.addWidget(self.total_amount_label)
-        right_container.addWidget(total_box)
+        # =================================================================
+        # BAGIAN KANAN (CART & PAYMENT)
+        # =================================================================
+        rightContainer = QVBoxLayout()
+        rightContainer.setSpacing(15)
+        
+        # --- Member Info ---
+        memberBox = QFrame()
+        memberBox.setStyleSheet(f"background-color: {self.colorPrimary}; border-radius: 15px;")
+        memberBox.setFixedHeight(70)
+        self.addShadow(memberBox)
+        
+        mbLayout = QHBoxLayout(memberBox)
+        mbLayout.setContentsMargins(20, 10, 20, 10)
+        
+        mbInfo = QVBoxLayout()
+        mbLblTitle = QLabel("Member")
+        mbLblTitle.setStyleSheet("color: #A0Ceb6; font-size: 10px;")
+        self.memberLabel = QLabel("Ashkar")
+        self.memberLabel.setStyleSheet("color: white; font-size: 16px; font-weight: bold;")
+        mbInfo.addWidget(mbLblTitle)
+        mbInfo.addWidget(self.memberLabel)
+        
+        self.clearMemberBtn = QPushButton("Clear")
+        self.clearMemberBtn.setCursor(QCursor(Qt.PointingHandCursor))
+        self.clearMemberBtn.setStyleSheet("""
+            QPushButton { color: white; border: 1px solid rgba(255,255,255,0.5); border-radius: 10px; padding: 5px 15px; font-size: 11px;}
+            QPushButton:hover { background-color: rgba(255,255,255,0.1); }
+        """)
+        mbLayout.addLayout(mbInfo)
+        mbLayout.addStretch()
+        mbLayout.addWidget(self.clearMemberBtn)
+        rightContainer.addWidget(memberBox)
 
-        # Payment buttons
-        method_row = QHBoxLayout()
-        self.cash_btn = QPushButton("Cash"); self.cash_btn.setObjectName("MethodBtn")
-        self.card_btn = QPushButton("Card"); self.card_btn.setObjectName("MethodBtn")
-        self.ewallet_btn = QPushButton("E-Wallet"); self.ewallet_btn.setObjectName("MethodBtn")
-        self.cash_btn.setCheckable(True)
-        self.card_btn.setCheckable(True)
-        self.ewallet_btn.setCheckable(True)
-        method_row.addWidget(self.cash_btn)
-        method_row.addWidget(self.card_btn)
-        method_row.addWidget(self.ewallet_btn)
-        right_container.addLayout(method_row)
+        # --- Order Header ---
+        ooHeader = QHBoxLayout()
+        self.orderTitle = QLabel("Order Overview")
+        self.orderTitle.setStyleSheet(f"font-size: 18px; font-weight: bold; color: {self.colorPrimary};")
+        self.clearAllBtn = QPushButton("Clear All")
+        self.clearAllBtn.setCursor(QCursor(Qt.PointingHandCursor))
+        self.clearAllBtn.setStyleSheet("color: #d9534f; font-weight: bold; border: none;")
+        ooHeader.addWidget(self.orderTitle)
+        ooHeader.addStretch()
+        ooHeader.addWidget(self.clearAllBtn)
+        rightContainer.addLayout(ooHeader)
 
-        # Confirm Payment
-        self.confirm_btn = QPushButton("Konfirmasi Pembayaran")
-        self.confirm_btn.setObjectName("ConfirmBtn")
-        right_container.addWidget(self.confirm_btn)
+        # --- Order List ---
+        orderScroll = QScrollArea()
+        orderScroll.setWidgetResizable(True)
+        orderScroll.setStyleSheet("border: none; background-color: transparent;")
+        orderScroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        
+        self.orderContent = QWidget()
+        self.orderContent.setStyleSheet("background-color: transparent;")
+        self.orderLayout = QVBoxLayout(self.orderContent)
+        self.orderLayout.setSpacing(15)
+        self.orderLayout.setAlignment(Qt.AlignTop)
+        
+        orderScroll.setWidget(self.orderContent)
+        rightContainer.addWidget(orderScroll)
 
-        main_layout.addLayout(right_container, 1)
+        # --- Subtotal ---
+        subtotalLayout = QHBoxLayout()
+        self.subtotalLabel = QLabel("Rp 0")
+        self.subtotalLabel.setStyleSheet(f"font-size: 18px; font-weight: bold; color: {self.colorPrimary};")
+        subtotalLayout.addWidget(QLabel("Subtotal", styleSheet="font-size: 14px; color: gray;"))
+        subtotalLayout.addStretch()
+        subtotalLayout.addWidget(self.subtotalLabel)
+        rightContainer.addLayout(subtotalLayout)
 
-    # =============================== PRODUCT CARD COMP ===============================
-    def create_product_card(self, name, price, img_file, category):
-        card = QFrame(); card.setObjectName("ProductCard")
-        card.product_name = name; card.product_price = price; card.product_category = category
+        # --- Total Box ---
+        totalBox = QFrame()
+        totalBox.setStyleSheet(f"background-color: {self.colorPrimary}; border-radius: 15px; color: white;")
+        totalBox.setFixedHeight(80)
+        self.addShadow(totalBox)
+        tbLayout = QVBoxLayout(totalBox)
+        tbLayout.setContentsMargins(20, 15, 20, 15)
+        self.totalAmountLabel = QLabel("Rp 0")
+        self.totalAmountLabel.setStyleSheet("color: white; font-size: 22px; font-weight: bold;")
+        tbLayout.addWidget(QLabel("Total Pembayaran", styleSheet="color: #A0Ceb6; font-size: 12px;"))
+        tbLayout.addWidget(self.totalAmountLabel)
+        rightContainer.addWidget(totalBox)
 
-        layout = QVBoxLayout(card)
-        pic = QLabel(); pic.setFixedHeight(120)
+        # --- Payment Methods ---
+        rightContainer.addWidget(QLabel("Metode Pembayaran", styleSheet="font-size: 12px; font-weight: bold; color: #555;"))
+        
+        methodRow = QHBoxLayout()
+        methodRow.setSpacing(10)
+        
+        self.cashBtn = self.createPaymentBtn("Cash", "img/cash_icon.png") 
+        self.cardBtn = self.createPaymentBtn("Card", "img/card_icon.png")
+        self.ewalletBtn = self.createPaymentBtn("E-Wallet", "img/qr_icon.png")
+        
+        self.cashBtn.setChecked(True)
+        
+        methodRow.addWidget(self.cashBtn)
+        methodRow.addWidget(self.cardBtn)
+        methodRow.addWidget(self.ewalletBtn)
+        rightContainer.addLayout(methodRow)
+        
+        # --- Dynamic Input Area (Stacked Logic) ---
+        
+        # 1. CASH INPUT CONTAINER
+        self.cashContainer = QWidget()
+        cashLayout = QVBoxLayout(self.cashContainer)
+        cashLayout.setContentsMargins(0, 0, 0, 0)
+        
+        self.cashInput = QLineEdit()
+        self.cashInput.setPlaceholderText("Masukkan nominal (Rp)")
+        self.cashInput.setValidator(QIntValidator(0, 999999999))
+        self.cashInput.setFixedHeight(45)
+        self.cashInput.setStyleSheet("""
+            QLineEdit { border: 1px solid #ddd; border-radius: 10px; padding: 10px; font-size: 16px; }
+            QLineEdit:focus { border: 1px solid #104E3A; background-color: #F9FDFB; }
+        """)
+        
+        # Quick Money Buttons
+        quickMoneyLayout = QHBoxLayout()
+        self.btnMoneyPas = self.createQuickMoneyBtn("Uang Pas")
+        self.btnMoney50 = self.createQuickMoneyBtn("+50K")
+        self.btnMoney100 = self.createQuickMoneyBtn("+100K")
+        
+        quickMoneyLayout.addWidget(self.btnMoneyPas)
+        quickMoneyLayout.addWidget(self.btnMoney50)
+        quickMoneyLayout.addWidget(self.btnMoney100)
+        
+        # Kembalian Label
+        self.changeLabel = QLabel("Kembalian: Rp 0")
+        self.changeLabel.setStyleSheet("font-size: 14px; font-weight: bold; color: #333; margin-top: 5px;")
 
-        pix = QPixmap(img_file)
-        if not pix.isNull():
-            pic.setPixmap(pix.scaled(120, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        cashLayout.addWidget(self.cashInput)
+        cashLayout.addLayout(quickMoneyLayout)
+        cashLayout.addWidget(self.changeLabel)
+        
+        # 2. CARD INPUT CONTAINER
+        self.cardInput = QLineEdit()
+        self.cardInput.setPlaceholderText("Masukkan Nomor Kartu / Referensi")
+        self.cardInput.setFixedHeight(45)
+        self.cardInput.setStyleSheet("""
+            QLineEdit { background-color: #F0F0F0; border: none; border-radius: 8px; padding: 10px; }
+            QLineEdit:focus { border: 1px solid #104E3A; background-color: #fff; }
+        """)
+        self.cardInput.hide() # Hidden by default (Cash active)
 
-        layout.addWidget(pic)
-        layout.addWidget(QLabel(name))
-        layout.addWidget(QLabel(f"Rp {price:,.0f}"))
-        return card
+        # Add to layout
+        rightContainer.addWidget(self.cashContainer)
+        rightContainer.addWidget(self.cardInput)
 
-    # =============================== ORDER ITEM ===============================
-    def append_order_item(self, name, price, product_promo=None):
-        row = QFrame()
-        layout = QHBoxLayout(row)
+        # --- Confirm Button ---
+        self.confirmBtn = QPushButton("Konfirmasi Pembayaran")
+        self.confirmBtn.setFixedHeight(50)
+        self.confirmBtn.setCursor(QCursor(Qt.PointingHandCursor))
+        # Default style (Disabled gray)
+        self.confirmBtn.setEnabled(False)
+        self.confirmBtn.setStyleSheet(f"""
+            QPushButton {{ background-color: {self.colorDisabled}; color: white; font-size: 14px; font-weight: bold; border-radius: 12px; border: none; }}
+        """)
+        self.addShadow(self.confirmBtn)
+        rightContainer.addWidget(self.confirmBtn)
 
-        qty_label = QLabel("1")
-        del_btn = QPushButton("X")
+        mainLayout.addLayout(rightContainer, 35)
+        
+        # Quick Money Logic
+        self.btnMoneyPas.clicked.connect(self.setMoneyPas)
+        self.btnMoney50.clicked.connect(lambda: self.addQuickMoney(50000))
+        self.btnMoney100.clicked.connect(lambda: self.addQuickMoney(100000))
 
-        # Tampilkan harga tergantung promo
-        if product_promo and product_promo.promoType == "DISCOUNT" and product_promo.isValid():
-            price_label = QLabel(f"Rp {price:,.0f} (diskon {product_promo.discountType} {product_promo.discountValue})")
-        elif product_promo and product_promo.promoType == "BUY_X_GET_Y" and product_promo.isValid():
-            price_label = QLabel(f"Rp {price:,.0f} (beli {product_promo.buyQty} gratis {product_promo.freeQty})")
-        else:
-            price_label = QLabel(f"Rp {price:,.0f}")
+    # =================================================================
+    # UI HELPER METHODS
+    # =================================================================
+    def handleLogout(self):
+        self.close()
+        if self.logoutCallback:
+            self.logoutCallback()
 
-        item = {
-            "frame": row,
-            "name": name,
-            "price": price,
-            "qty": 1,
-            "qty_label": qty_label,
-            "promo": product_promo,
-            "free_qty": 0,
-            "price_label": price_label
-        }
+    def addShadow(self, widget):
+        shadow = QGraphicsDropShadowEffect()
+        shadow.setBlurRadius(20); shadow.setXOffset(0); shadow.setYOffset(5)
+        shadow.setColor(QColor(0, 0, 0, 30))
+        widget.setGraphicsEffect(shadow)
 
-        self.order_items.append(item)
-
-        del_btn.clicked.connect(lambda _, it=item: self.delete_order_item(it))
-
-        layout.addWidget(QLabel(name))
-        layout.addWidget(price_label)
-        layout.addWidget(qty_label)
-        layout.addWidget(del_btn)
-
-        self.order_layout.addWidget(row)
-
-
-    def reset_order(self):
-        for item in self.order_items:
-            item["frame"].deleteLater()
-        self.order_items.clear()
-
-    def delete_order_item(self, item):
-        self.order_layout.removeWidget(item["frame"])
-        item["frame"].setParent(None)
-        self.order_items.remove(item)
-        self.update_totals()
-
-    def select_category(self, category):
-        for btn in self.category_buttons:
-            if btn.text() == category:
-                btn.setChecked(True)
-            else:
-                btn.setChecked(False)
-
-    def select_method(self, btn):
-        self.cash_btn.setChecked(False)
-        self.card_btn.setChecked(False)
-        self.ewallet_btn.setChecked(False)
-        btn.setChecked(True)
-    
-    def update_totals(self):
-        subtotal = 0
-
-        for item in self.order_items:
-            qty_paid = item["qty"]
-
-            # BUY X GET Y → kurangi gratisannya
-            if item["promo"] and item["promo"].promoType == "BUY_X_GET_Y":
-                qty_paid -= item["free_qty"]
-
-            if qty_paid < 0:
-                qty_paid = 0
-
-            subtotal += item["price"] * qty_paid
-
-        self.subtotal_label.setText(f"Subtotal    Rp {subtotal:,.0f}")
-        self.total_amount_label.setText(f"Rp {subtotal:,.0f}")
-
-
-    def filter_products(self, category):
-        for i in reversed(range(self.scroll_layout.count())):
-            widget = self.scroll_layout.itemAt(i).widget()
-            if widget:
-                self.scroll_layout.removeWidget(widget)
-                widget.setParent(None)
-        row, col = 0, 0
-        for card in self.product_cards:
-            if category == "All" or card.product_category == category:
-                self.scroll_layout.addWidget(card, row, col)
-
-                col += 1
-                if col == 4:
-                    col = 0
-                    row += 1
-    
-    def create_category_button(self, label):
+    def createCategoryButton(self, label):
         btn = QPushButton(label)
-        btn.setObjectName("CategoryBtn")
         btn.setCheckable(True)
+        btn.setCursor(QCursor(Qt.PointingHandCursor))
+        btn.setFixedHeight(35)
+        btn.setStyleSheet(f"""
+            QPushButton {{ background-color: white; color: #555; border: 1px solid #ddd; border-radius: 17px; padding: 0 20px; font-weight: 600; }}
+            QPushButton:checked {{ background-color: {self.colorPrimary}; color: white; border: none; }}
+        """)
         return btn
 
-    def filter_products_advanced(self, category, keyword):
-        # Clear grid layout
-        for i in reversed(range(self.scroll_layout.count())):
-            widget = self.scroll_layout.itemAt(i).widget()
+    def createPaymentBtn(self, text, iconPath=""):
+        btn = QToolButton()
+        btn.setText(text)
+        if iconPath: btn.setIcon(QIcon(iconPath))
+        else: btn.setIcon(QIcon())
+        btn.setIconSize(QSize(32, 32))
+        btn.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        btn.setCheckable(True)
+        btn.setCursor(QCursor(Qt.PointingHandCursor))
+        btn.setFixedSize(100, 80)
+        btn.setStyleSheet(f"""
+            QToolButton {{ background-color: white; border: 1px solid #ddd; border-radius: 12px; font-weight: bold; color: #555; padding: 5px; }}
+            QToolButton:checked {{ background-color: {self.colorAccent}; color: #333; border: 1px solid {self.colorAccent}; }}
+        """)
+        return btn
+
+    def createQuickMoneyBtn(self, text):
+        btn = QPushButton(text)
+        btn.setCursor(QCursor(Qt.PointingHandCursor))
+        btn.setFixedHeight(35)
+        btn.setStyleSheet("""
+            QPushButton { background-color: #e9ecef; border: none; border-radius: 5px; font-weight: bold; color: #495057; }
+            QPushButton:hover { background-color: #dee2e6; }
+        """)
+        return btn
+
+    def createProductCard(self, name, price, imgFile, category):
+        card = QFrame(); card.setFixedSize(180, 220)
+        card.setStyleSheet("""
+            QFrame { background-color: white; border-radius: 15px; border: 1px solid #f0f0f0; }
+            QFrame:hover { border: 1px solid #104E3A; }
+        """)
+        self.addShadow(card)
+        
+        # Refactored attributes to camelCase
+        card.productName = name
+        card.productPrice = price
+        card.productCategory = category
+
+        layout = QVBoxLayout(card); layout.setContentsMargins(10, 10, 10, 10)
+        pic = QLabel(); pic.setAlignment(Qt.AlignCenter)
+        pix = QPixmap(imgFile)
+        if not pix.isNull(): pic.setPixmap(pix.scaled(140, 100, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        else: pic.setText("No Image")
+        
+        nameLbl = QLabel(name); nameLbl.setWordWrap(True)
+        nameLbl.setStyleSheet("font-weight: bold; font-size: 14px; border: none; margin-top: 5px;")
+        priceLbl = QLabel(f"Rp {price:,.0f}"); priceLbl.setStyleSheet(f"color: {self.colorPrimary}; font-weight: bold; border: none;")
+        
+        layout.addWidget(pic); layout.addWidget(nameLbl); layout.addWidget(priceLbl); layout.addStretch()
+        return card
+
+    # =================================================================
+    # LOGIC ITEM ORDER
+    # =================================================================
+    def appendOrderItem(self, itemData):
+        rowFrame = QFrame()
+        rowFrame.setStyleSheet("background-color: white; border-radius: 12px; border: 1px solid #eee;")
+        rowFrame.setFixedHeight(100)
+        
+        layout = QVBoxLayout(rowFrame); layout.setContentsMargins(12, 12, 12, 12); layout.setSpacing(5)
+        
+        topLayout = QHBoxLayout()
+        nameLabel = QLabel(itemData["name"]); nameLabel.setStyleSheet("font-weight: bold; font-size: 13px; border: none;")
+        delBtn = QPushButton("🗑"); delBtn.setFixedSize(25, 25); delBtn.setCursor(QCursor(Qt.PointingHandCursor))
+        delBtn.setStyleSheet("color: #d9534f; border: none; background: transparent; font-size: 16px;")
+        topLayout.addWidget(nameLabel); topLayout.addStretch(); topLayout.addWidget(delBtn)
+        
+        priceInfo = f"Rp {itemData["price"]:,.0f}"
+        if itemData["promo"] and itemData["promo"].promoType == "DISCOUNT" and itemData["promo"].isValid(): priceInfo += f" (Disc {itemData["promo"].discountValue}%)"
+        elif itemData["promo"] and itemData["promo"].promoType == "buyXGetY" and itemData["promo"].isValid(): priceInfo += f" (B{itemData["promo"].buyQty}G{itemData["promo"].freeQty})"
+        lblUnitPrice = QLabel(priceInfo); lblUnitPrice.setStyleSheet("color: gray; font-size: 11px; border: none;")
+
+        btmLayout = QHBoxLayout()
+        qtyBox = QFrame(); qtyBox.setFixedSize(90, 30); qtyBox.setStyleSheet("background-color: #f8f8f8; border-radius: 5px;")
+        qtyLayout = QHBoxLayout(qtyBox); qtyLayout.setContentsMargins(0,0,0,0); qtyLayout.setSpacing(0)
+        
+        btnMinus = QPushButton("-"); btnMinus.setFixedSize(25, 30); btnMinus.setCursor(QCursor(Qt.PointingHandCursor))
+        btnMinus.setStyleSheet("border:none; color: #555; font-weight: bold;")
+        qtyLabel = QLabel("1"); qtyLabel.setAlignment(Qt.AlignCenter); qtyLabel.setStyleSheet("border:none; font-weight: bold;")
+        btnPlus = QPushButton("+"); btnPlus.setFixedSize(25, 30); btnPlus.setCursor(QCursor(Qt.PointingHandCursor))
+        btnPlus.setStyleSheet(f"border:none; background-color: {self.colorPrimary}; color: white; border-radius: 4px;")
+        
+        qtyLayout.addWidget(btnMinus); qtyLayout.addWidget(qtyLabel); qtyLayout.addWidget(btnPlus)
+        lblTotalItem = QLabel(f"Rp {itemData["price"]:,.0f}"); lblTotalItem.setStyleSheet(f"color: {self.colorPrimary}; font-weight: bold; border: none;")
+        btmLayout.addWidget(qtyBox); btmLayout.addStretch(); btmLayout.addWidget(lblTotalItem)
+
+        layout.addLayout(topLayout); layout.addWidget(lblUnitPrice); layout.addLayout(btmLayout)
+
+        # Dictionary keys and variables now strictly camelCase
+        itemCard = {
+            "frame": rowFrame,
+            "qtyLabel": qtyLabel,
+            "lblQty": qtyLabel,
+            "lblTotalItem": lblTotalItem,
+            "btnPlus": btnPlus,
+            "btnMinus": btnMinus,
+            "btnDel": delBtn
+        }
+        itemData["card"] = itemCard
+
+        self.orderLayout.addWidget(rowFrame)
+        
+    def resetOrder(self, item):
+        self.orderLayout.removeWidget(item["card"]["frame"])
+        item["card"]["frame"].deleteLater()
+        
+    def updateQtyItem(self, item):
+        item["card"]["qtyLabel"].setText(str(item["qty"]))
+        
+
+    def updateTotals(self, subtotal):
+        self.currentTotalValue = subtotal
+        self.subtotalLabel.setText(f"Rp {subtotal:,.0f}")
+        self.totalAmountLabel.setText(f"Rp {subtotal:,.0f}")
+        
+    # =================================================================
+    # PAYMENT & VALIDATION LOGIC
+    # =================================================================
+    def selectMethod(self, btn):
+        self.cashBtn.setChecked(False)
+        self.cardBtn.setChecked(False)
+        self.ewalletBtn.setChecked(False)
+        btn.setChecked(True)
+        self.paymentMethod = btn.text()
+        
+        # Atur Visibility Container
+        if btn.text() == "Cash":
+            self.cashContainer.show()
+            self.cardInput.hide()
+            self.cashInput.setFocus()
+        elif btn.text() == "Card":
+            self.cashContainer.hide()
+            self.cardInput.show()
+            self.cardInput.setFocus()
+        else: # E-Wallet
+            self.cashContainer.hide()
+            self.cardInput.hide()
+
+    def addQuickMoney(self, amount):
+        currentText = self.cashInput.text()
+        if not currentText.isdigit(): currentVal = 0
+        else: currentVal = int(currentText)
+        self.cashInput.setText(str(currentVal + amount))
+        
+    def setMoneyPas(self):
+        self.cashInput.setText(str(int(self.currentTotalValue)))
+
+    # --- FUNGSI VALIDASI UTAMA ---
+    def changePaymentStatus(self, orderItems):
+        # Default: Disable dulu
+        isValid = False
+        
+        # Cek jika keranjang kosong -> selalu disable
+        if not orderItems:
+            self.setConfirmEnabled(False)
+            return
+
+        # LOGIKA PER METODE
+        if self.paymentMethod == "Cash":
+            # Validasi Nominal Uang
+            text = self.cashInput.text()
+            cashPaid = int(text) if text.isdigit() else 0
+            diff = cashPaid - self.currentTotalValue
+            
+            # Update Label Kembalian
+            if diff >= 0:
+                self.changeLabel.setText(f"Kembalian: Rp {diff:,.0f}")
+                self.changeLabel.setStyleSheet(f"font-size: 14px; font-weight: bold; color: {self.colorPrimary}; margin-top: 5px;")
+                isValid = True
+            else:
+                self.changeLabel.setText(f"Kurang: Rp {diff:,.0f}")
+                self.changeLabel.setStyleSheet(f"font-size: 14px; font-weight: bold; color: {self.colorDanger}; margin-top: 5px;")
+                isValid = False
+
+        elif self.paymentMethod == "Card":
+            # Validasi Input Kartu (Harus ada isi)
+            if self.cardInput.text().strip():
+                isValid = True
+            else:
+                isValid = False
+
+        elif self.paymentMethod == "E-Wallet":
+            # E-Wallet selalu valid (Asumsi scan di alat terpisah/otomatis)
+            isValid = True
+
+        # Terapkan state ke tombol
+        self.setConfirmEnabled(isValid)
+
+    def setConfirmEnabled(self, enabled):
+        self.confirmBtn.setEnabled(enabled)
+        if enabled:
+            self.confirmBtn.setStyleSheet(f"""
+                QPushButton {{ background-color: {self.colorPrimary}; color: white; font-size: 14px; font-weight: bold; border-radius: 12px; border: none; }}
+                QPushButton:hover {{ background-color: #0D3E2E; }}
+            """)
+        else:
+            self.confirmBtn.setStyleSheet(f"""
+                QPushButton {{ background-color: {self.colorDisabled}; color: white; font-size: 14px; font-weight: bold; border-radius: 12px; border: none; }}
+            """)
+
+    # =================================================================
+    # FILTERING
+    # =================================================================
+    def selectCategory(self, category):
+        for btn in self.categoryButtons:
+            if btn.text() == category: btn.setChecked(True)
+            else: btn.setChecked(False)
+
+    def filterProducts(self, category):
+        # Hide/Show items in Grid
+        for i in range(self.scrollLayout.count()):
+            widget = self.scrollLayout.itemAt(i).widget()
             if widget:
-                self.scroll_layout.removeWidget(widget)
-                widget.setParent(None)
+                if category == "All" or widget.productCategory == category:
+                    widget.show()
+                else:
+                    widget.hide() 
 
+    def filterProductsAdvanced(self, category, keyword):
+        for i in reversed(range(self.scrollLayout.count())):
+            item = self.scrollLayout.itemAt(i)
+            if item.widget(): item.widget().setParent(None)
+        
         row, col = 0, 0
+        for card in self.productCards:
+            # Menggunakan atribut camelCase
+            matchCategory = (category == "All" or card.productCategory == category)
+            matchKeyword = (keyword in card.productName.lower())
 
-        for card in self.product_cards:
-            match_category = (category == "All" or card.product_category == category)
-            match_keyword = (keyword in card.product_name.lower())
-
-            if match_category and match_keyword:
-                self.scroll_layout.addWidget(card, row, col)
+            if matchCategory and matchKeyword:
+                self.scrollLayout.addWidget(card, row, col)
                 col += 1
-                if col == 4:
-                    col = 0
-                    row += 1
-    
-
-
-    # =============================== CSS ===============================
-    def styles(self):
-        return """
-        #SearchBox { padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
-        #CategoryBtn { padding: 8px 20px; border-radius: 15px; background: #F3F3F3; }
-        #CategoryBtn:hover { background: #DDDCDC; }
-        #CategoryBtn:checked { background-color: #DDDCDC; }
-        #ProductCard { border: 1px solid #ddd; border-radius: 10px; padding: 10px; }
-        #ProductName { font-size: 16px; font-weight: bold; }
-        #ProductPrice { color: #0A7F1F; font-weight: bold; }
-        #MemberLabel { background: #0A7F1F; color: white; padding: 12px; border-radius: 10px; }
-        #SubtotalLabel { font-size: 18px; font-weight: bold; color: #0A7F1F; }
-        #TotalAmount { font-size: 24px; font-weight: bold; color: white; background:#0A7F1F; padding:10px; border-radius:12px; }
-        #MethodBtn { background:#EEE6C4; padding: 12px; border-radius: 10px; }
-        #ConfirmBtn { background: #0A7F1F; color:white; padding:12px; border-radius:10px; font-size:16px; }
-        #MethodBtn:checked {background-color: #2E7031;}
-        #MethodBtn:hover {background-color: #45A049;}
-        """
+                if col == 4: col = 0; row += 1
+                
+    def handleLogout(self):
+        self.close()
+        if self.logoutCallback:
+            self.logoutCallback()
