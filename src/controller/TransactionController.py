@@ -408,6 +408,8 @@ class TransactionController:
     def updateTransactionPromo(self):
         """Promo harus mengikuti item pertama dalam order overview"""
         #Cek nama produk dari promo yang sedang aktif
+        if not self.activeTransactionPromo:
+            return
         if self.activeTransactionPromo.targetProductID:
             currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
         elif self.activeTransactionPromo.buyProductID:
