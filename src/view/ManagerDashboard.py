@@ -4,6 +4,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QCursor
 
 from src.view.FormEmployee import FormEmployee
+from ..controller.ProductController import ProductController
 from src.view.PromoView import PromoView
 from src.controller.EmployeeController import EmployeeController 
 from src.controller.InventoryController import InventoryController
@@ -106,7 +107,7 @@ class ManagerDashboard(QMainWindow):
 
         gridLayout = QGridLayout(); gridLayout.setSpacing(25) 
         self.cardEmp = DashboardCard("Employee Management", "Manage staff data and roles", "👥", self.openEmployeeManager)
-        self.cardProd = DashboardCard("Product & Price Control", "View/edit product details and pricing", "🏷️", self.showNotImplemented)
+        self.cardProd = DashboardCard("Product & Price Control", "View/edit product details and pricing", "🏷️", self.openProductManager)
         self.cardInv = DashboardCard("Inventory Management", "Manage stock, restock levels", "📦", self.openInventoryManager)
         self.cardPromo = DashboardCard("Promotion Management", "Create/edit discount promos", "🎁", self.openPromoManager)
         self.cardReport = DashboardCard("Reports & Analytics", "Access sales and profit insights", "📊", self.showNotImplemented)
@@ -137,6 +138,10 @@ class ManagerDashboard(QMainWindow):
         self.empWindow = FormEmployee()
         self.empWindow.employeeDataChanged.connect(self.refreshStats)
         self.empWindow.show()
+
+    def openProductManager(self):
+        self.prodWindow = ProductController()
+        self.prodWindow.run()
 
     def refreshStats(self):
         employeeList = self.empController.getEmployeeList()
