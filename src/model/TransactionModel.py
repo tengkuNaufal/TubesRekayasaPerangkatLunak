@@ -91,14 +91,20 @@ class TransactionRepository:
     
     def getByDateRange(self, startDate: datetime, endDate: datetime):
         self.c.execute(
-            "SELECT listProduct, totalPayment, date WHERE data BETWEEN ? AND ?",
+            "SELECT listProduct, totalPayment, date, memberID FROM Transactions WHERE date BETWEEN ? AND ?",
             (startDate.isoformat(), endDate.isoformat())
         )
         rows = self.c.fetchall()
+        datas = []
         for row in rows:
-            row[0] = json.loads(row[0])
-            row[2] = datetime.fromisoformat(row[2])
-        return rows
+            data = (
+                json.loads(row[0]),
+                row[1],
+                datetime.fromisoformat(row[2]),
+                row[3]
+            )
+            datas.append(data)
+        return datas
 
     # def setTransactionID(self, transactionID):
     #     pass
