@@ -1,9 +1,12 @@
 # controller/TransactionController.py
 from datetime import datetime
 from PyQt5.QtWidgets import QMessageBox
+from PyQt5.QtWidgets import QMessageBox
 from src.model.TransactionModel import Transaction, TransactionRepository
 from src.model.ProductModel import Product, ProductRepository
 from src.model.PromoModel import Promo, DiscountPromo, BuyXGetYPromo, PromoRepository
+from src.model.MemberModel import Member, MemberRepository
+from src.view.MemberView import MemberFormDialog
 from src.model.MemberModel import Member, MemberRepository
 from src.view.MemberView import MemberFormDialog
 from src.controller.ReceiptController import printTransaction
@@ -15,6 +18,11 @@ class TransactionController:
         self.transactionRepo = TransactionRepository()
         self.productRepo = ProductRepository()
         self.promoRepo = PromoRepository()
+        
+        # --- Init Member Logic ---
+        self.memberRepo = MemberRepository()
+        self.currentMember = None
+        
         
         # --- Init Member Logic ---
         self.memberRepo = MemberRepository()
@@ -35,199 +43,145 @@ class TransactionController:
         self.loadProducts()
         self.loadCategories()
         self.connectUI()
-        
-        # Connect Member UI
         self.connectMemberUI()
 
         self.view.searchBox.textChanged.connect(self.applyFilter)
         self.loadExistingOrders()
 
-        # --- CONNECT SIGNALS ---
         self.view.clearAllBtn.clicked.connect(self.resetOrder)
-        
-        # Validasi Pembayaran (Real-time check)
         self.view.cashInput.textChanged.connect(self.validatePaymentStatus)
         self.view.cardInput.textChanged.connect(self.validatePaymentStatus)
         
-        # Default category state
         self.view.selectCategory("All")
         self.view.filterProducts("All")
 
-    # ------------------------------------------------------------------
-    # CONNECT UI EVENTS
-    # ------------------------------------------------------------------
     def connectUI(self):
-        # Payment method selection
         self.view.cashBtn.clicked.connect(lambda: self.selectMethod(self.view.cashBtn))
         self.view.cardBtn.clicked.connect(lambda: self.selectMethod(self.view.cardBtn))
         self.view.ewalletBtn.clicked.connect(lambda: self.selectMethod(self.view.ewalletBtn))
-
-        # Confirm payment button
         self.view.confirmBtn.clicked.connect(self.confirmPayment)
 
     def connectMemberUI(self):
-        # 1. Search Member (saat tekan Enter di kotak input)
         self.view.memberInput.returnPressed.connect(self.handleSearchMember)
-        
-        # 2. Add Member (Tombol +)
         self.view.btnAddMember.clicked.connect(self.handleOpenMemberForm)
-        
-        # 3. Clear Member (Tombol X)
         self.view.btnRemoveMember.clicked.connect(self.handleClearMember)
 
-    # ------------------------------------------------------------------
-    # MEMBER LOGIC
-    # ------------------------------------------------------------------
     def handleSearchMember(self):
         keyword = self.view.memberInput.text().strip()
-        if not keyword:
-            return
-
-        # 1. Get potential matches from Repo (Repo likely does a partial search)
+        if not keyword: return
         results = self.memberRepo.searchMembers(keyword)
-        
-        found_member = None
-
-        # 2. FILTER: Loop through results to find an EXACT match
         if results:
-            for member in results:
-                # Check if phone matches exactly OR name matches exactly (case-insensitive)
-                # str(member.phoneNumber) ensures we compare strings
-                if str(member.phoneNumber) == keyword or member.name.lower() == keyword.lower():
-                    found_member = member
-                    break # Stop looking once found
-
-        # 3. Handle result
-        if found_member:
-            self.setMember(found_member)
+            self.setMember(results[0])
             self.view.memberInput.clear()
         else:
-            # Clear current member if search fails (optional, depending on preference)
-            # self.handleClearMember() 
-            QMessageBox.warning(self.view, "Tidak Ditemukan", 
-                              "Member tidak ditemukan.\nCek kembali nomor telepon atau tambah member baru.")
+            QMessageBox.warning(self.view, "Tidak Ditemukan", "Member tidak ditemukan. Silakan tambah member baru.")
 
     def handleOpenMemberForm(self):
-        """Membuka dialog tambah member (Reuse class dari MemberView)"""
         dialog = MemberFormDialog(self.view)
-        
-        # Jika user sudah ketik angka, masukkan otomatis ke field phone
         currentInput = self.view.memberInput.text()
-        if currentInput.isdigit():
-            dialog.inpPhone.setText(currentInput)
-            
-        if dialog.exec_(): # Jika user klik Save
+        if currentInput.isdigit(): dialog.inpPhone.setText(currentInput)
+        if dialog.exec_():
             data = dialog.getData()
-            
-            # 1. Validasi Input Kosong
             if not data['name'] or not data['phoneNumber']:
                 QMessageBox.warning(self.view, "Gagal", "Nama dan No HP wajib diisi!")
                 return
-
-            # 2. Validasi Nomor HP Harus Angka [NEW IMPLEMENTATION]
-            # .isdigit() mengembalikan True hanya jika string berisi angka 0-9
             if not data['phoneNumber'].isdigit():
-                QMessageBox.warning(self.view, "Validasi Gagal", "Nomor HP harus berupa angka saja (tanpa spasi/simbol)!")
+                QMessageBox.warning(self.view, "Validasi Gagal", "Nomor HP harus berupa angka saja!")
                 return
-
-            # Buat Objek Member Baru
-            new_member = Member(
-                name=data['name'],
-                phoneNumber=data['phoneNumber'],
-                point=data['point']
-            )
-
-            # Simpan ke Database
+            new_member = Member(name=data['name'], phoneNumber=data['phoneNumber'], point=data['point'])
             self.memberRepo.createMember(new_member)
-            
-            # Cari balik untuk mendapatkan ID yang baru digenerate
             saved_members = self.memberRepo.searchMembers(data['phoneNumber'])
             if saved_members:
                 self.setMember(saved_members[0])
                 QMessageBox.information(self.view, "Sukses", f"Member {data['name']} berhasil ditambahkan!")
 
     def setMember(self, member):
-        """Set active member di controller & update UI"""
         self.currentMember = member
-        
-        # Update Labels
         self.view.lblMemberName.setText(member.name)
         self.view.lblMemberPoint.setText(f"Points: {member.point}")
-        
-        # Switch View Stack ke Index 1 (Display Mode)
         self.view.memberStack.setCurrentIndex(1)
 
     def handleClearMember(self):
-        """Reset member state"""
         self.currentMember = None
-        
-        # Switch View Stack ke Index 0 (Input Mode)
         self.view.memberStack.setCurrentIndex(0)
         self.view.memberInput.setFocus()
 
     # ------------------------------------------------------------------
-    # LOAD PRODUCTS INTO GRID
+    # LOAD PRODUCTS (UPDATED WITH STOCK)
     # ------------------------------------------------------------------
     def loadProducts(self):
+        self.view.productCards.clear() # Bersihkan list lama
+        
+        # Bersihkan layout
+        for i in reversed(range(self.view.scrollLayout.count())): 
+            self.view.scrollLayout.itemAt(i).widget().setParent(None)
+
         row, col = 0, 0
-
         for product in self.productRepo.getAllProducts():
-            # Create product card
-            card = self.view.createProductCard(product.name, product.price, product.imgPath, product.category)
+            # Pass stock info ke View
+            currentStock = product.stock if product.stock is not None else 0
+            
+            card = self.view.createProductCard(product.name, product.price, product.imgPath, product.category, currentStock)
+            
+            # --- Perbaikan Event Klik Produk ---
+            # Simpan referensi productID di card untuk diakses saat klik
+            card.productID = product.productID 
+            
+            if currentStock <= 0:
+                card.setStyleSheet(card.styleSheet() + "QFrame { background-color: #f5f5f5; border: 1px dashed #ccc; }")
+                # Jika stok habis, hanya tampilkan pesan peringatan
+                card.mousePressEvent = lambda e, p=product: QMessageBox.warning(self.view, "Habis", f"Stok {p.name} habis!")
+            else:
+                # Ganti binding lambda untuk memanggil fungsi terpisah
+                # Ini menghindari masalah penutupan (closure issue) dan lebih stabil
+                card.mousePressEvent = lambda e, p_id=product.productID: self.handleProductCardClick(p_id)
 
-            # Attach click event
-            card.mousePressEvent = lambda e, c=card: self.addProductToOrder(c)
-
-            # Store reference
             self.view.productCards.append(card)
-
-            # Display card in grid layout
             self.view.scrollLayout.addWidget(card, row, col)
-
             col += 1
-            if col == 4:
-                col = 0
-                row += 1
+            if col == 4: col = 0; row += 1
 
-    # ------------------------------------------------------------------
-    # ADD PRODUCT TO ORDER LIST
-    # ------------------------------------------------------------------
+    def handleProductCardClick(self, productID):
+        # Dapatkan card dari productID
+        selected_card = next((card for card in self.view.productCards if getattr(card, 'productID', None) == productID), None)
+        if selected_card:
+            # Panggil fungsi penambahan order dengan card yang benar
+            self.addProductToOrder(selected_card)
+        else:
+            print(f"Error: Card not found for Product ID {productID}")
+
     def addProductToOrder(self, card):
         name = card.productName
-        price = card.productPrice
         product = self.productRepo.getProductByName(name)
+        currentStock = product.stock if product.stock is not None else 0
 
-        # Jika belum ada promo transaksi, cek apakah produk pertama punya promo
+        # Cek apakah item sudah ada di keranjang
+        for item in self.orderItems:
+            if item["name"] == name:
+                # Validasi Stok
+                if item["qty"] >= currentStock:
+                    QMessageBox.warning(self.view, "Stok Terbatas", f"Stok {name} hanya tersisa {currentStock}!")
+                    item["card"]["btnPlus"].setEnabled(False) # Blur/Disable tombol plus
+                    return 
+                
+                # Tambah Qty
+                self.changeQty(item, 1)
+                return
+
+        # Jika item baru, cek stok minimal 1
+        if currentStock < 1:
+            QMessageBox.warning(self.view, "Habis", "Stok produk ini habis!")
+            return
+
+        # Tambahkan item baru
         if self.activeTransactionPromo == None:
             self.activeTransactionPromo = self.getApplicablePromo(product.productID)
         
         promo = self.activeTransactionPromo
-
-        # ===========================
-        # DISCOUNT PROMO
-        # ===========================
-        if promo and promo.promoType == "DISCOUNT" and \
-            promo.targetProductID == product.productID and \
-            promo.isValid():
-            finalPrice = promo.applyPromo(price)
-        else:
-            finalPrice = price
-
-        # ===========================
-        # Jika item sudah ada → tambah qty
-        # ===========================
-        for item in self.orderItems:
-            if item["name"] == name:
-                item["qty"] += 1
-
-                # BUY X GET Y check
-                if promo and promo.promoType == "buyXGetY" and promo.buyProductID == product.productID and promo.isValid():
-                    bonus = promo.applyPromo(item["qty"])
-                    item["freeQty"] = bonus
-                
-                self.view.updateQtyItem(item)
-                self.updateTotals()
-                return
+        finalPrice = product.price
+        
+        if promo and promo.promoType == "DISCOUNT" and promo.targetProductID == product.productID and promo.isValid():
+            finalPrice = promo.applyPromo(product.price)
 
         productPromo = self.getApplicablePromo(product.productID)
         itemData = {
@@ -236,24 +190,46 @@ class TransactionController:
             "qty": 1,
             "promo": productPromo,
             "freeQty": 0,
-            "card": None
+            "card": None,
+            "maxStock": currentStock # Simpan max stock di item data
         }
         self.view.appendOrderItem(itemData)
         self.orderItems.append(itemData)
         
-        # Connect delete/change qty buttons
         itemData["card"]["btnDel"].clicked.connect(lambda: self.deleteOrderItem(itemData))
         itemData["card"]["btnPlus"].clicked.connect(lambda: self.changeQty(itemData, 1))
         itemData["card"]["btnMinus"].clicked.connect(lambda: self.changeQty(itemData, -1))
+        
+        # Cek jika stok cuma 1, langsung disable plus
+        if currentStock == 1:
+             itemData["card"]["btnPlus"].setEnabled(False)
 
         self.updateTotals()
         
     def changeQty(self, item, delta):
         newQty = item["qty"] + delta
+        maxStock = item["maxStock"]
+
         if newQty < 1: return 
+        
+        # Validasi Stok saat klik Plus
+        if delta > 0:
+            if newQty > maxStock:
+                QMessageBox.warning(self.view, "Stok Penuh", "Jumlah melebihi stok yang tersedia!")
+                item["card"]["btnPlus"].setEnabled(False)
+                return
+            elif newQty == maxStock:
+                # Jika pas di batas, disable button
+                item["card"]["btnPlus"].setEnabled(False)
+            else:
+                item["card"]["btnPlus"].setEnabled(True)
+        else:
+             # Jika dikurangi, pasti aman untuk di-plus lagi (kecuali maxStock 0/1)
+             if newQty < maxStock:
+                 item["card"]["btnPlus"].setEnabled(True)
+
         item["qty"] = newQty
         
-        # Update Logic Buy X Get Y jika Qty berubah
         promo = item["promo"]
         if promo and promo.promoType == "buyXGetY" and promo.isValid():
              item["freeQty"] = promo.applyPromo(item["qty"])
@@ -275,38 +251,20 @@ class TransactionController:
         self.activeTransactionPromo = None
         self.total = 0
         self.updateTotals()
+        # Refresh product grid agar stok visual reset (opsional, tapi bagus untuk UX)
+        self.loadProducts() 
 
     def updateTotals(self):
-        # [FIX] Reset total ke 0 sebelum melakukan loop perhitungan
         calculated_total = 0
-        
         for item in self.orderItems:
-            qty = item["qty"] 
-            freeQty = item["freeQty"]
-            price = item["price"]
-            
-            # Hitung Qty yang harus dibayar (Total Qty - Qty Gratis)
-            paidQty = qty - freeQty
-            
-            # Hitung Subtotal Item
-            rowTotal = price * paidQty
-            
-            # Update UI per Item
+            paidQty = item["qty"] - item["freeQty"]
+            rowTotal = item["price"] * paidQty
             item["card"]["lblTotalItem"].setText(f"Rp {rowTotal:,.0f}")
-            
-            # Akumulasi ke total sementara
             calculated_total += rowTotal
-            
-        # Update variabel global total dengan hasil perhitungan baru
         self.total = calculated_total
-        
-        # Update UI Total & Validasi Kembalian
         self.view.updateTotals(self.total)
         self.validatePaymentStatus()
 
-    # ------------------------------------------------------------------
-    # PAYMENT METHOD & VALIDATION
-    # ------------------------------------------------------------------
     def selectMethod(self, btn):
         self.view.selectMethod(btn)  
         self.validatePaymentStatus()
@@ -319,59 +277,63 @@ class TransactionController:
         self.view.paymentMethod = method
 
     # ------------------------------------------------------------------
-    # CONFIRM PAYMENT
+    # CONFIRM PAYMENT (WITH STOCK DEDUCTION)
     # ------------------------------------------------------------------
     def confirmPayment(self):
         if len(self.orderItems) == 0:
             print("Order kosong!")
             return
 
-        # 1. Buat list product ID
-        products = []
+        products_id_list = []
+        
+        # 1. Update Stok di Database
         for item in self.orderItems:
             product = self.productRepo.getProductByName(item["name"])
-            for i in range(item["qty"]):
-                products.append(product.productID)
+            currentStock = product.stock if product.stock else 0
+            qtyBought = item["qty"]
+            
+            # Kurangi stok
+            newStock = currentStock - qtyBought
+            if newStock < 0: newStock = 0 # Safety check
+            
+            self.productRepo.updateStock(product.productID, newStock)
 
-        # 2. Ambil total pembayaran
-        totalPayment = self.total
+            # Masukkan ke list ID untuk history transaksi
+            for i in range(qtyBought):
+                products_id_list.append(product.productID)
 
-        # 3. Simpan transaksi
+        # 2. Simpan Transaksi
         transaction = Transaction(
             transactionID=None,
             cashierID=1,
-            # INTEGRASI MEMBER
             memberID=self.currentMember.id if self.currentMember else None,
-            listProduct=products,
+            listProduct=products_id_list,
             promoID=self.activeTransactionPromo.promoID if self.activeTransactionPromo else None,
             paymentMethod=self.view.paymentMethod,
-            totalPayment=totalPayment,
+            totalPayment=self.total,
             date=datetime.now()
         )
         
-        # LOGIC POINT: Jika ada member, tambah poin
         if self.currentMember:
-            newPoints = int(5 * totalPayment / 100) # Contoh: 5 poin per 100 rupiah
+            newPoints = int(5 * self.total / 100)
             self.currentMember.point += newPoints
             self.memberRepo.updateMember(self.currentMember)
 
         self.activeTransactionPromo = None
         self.transactionRepo.insertTransaction(transaction)
 
-        # Ambil transaksi terakhir & Cetak Struk
         latestTransaction = self.transactionRepo.getAll()[-1]
         printTransaction(latestTransaction, self.productRepo)
         
-        print("Transaksi berhasil disimpan!")
+        QMessageBox.information(self.view, "Sukses", "Transaksi Berhasil & Stok Terupdate!")
 
-        # Reset UI
         self.resetOrder()
         self.updateTotals()
         self.handleClearMember()
+        
+        # Reload produk agar tampilan stok di Grid terupdate otomatis
+        self.loadProducts()
 
-    # ------------------------------------------------------------------
-    # OTHER UTILS
-    # ------------------------------------------------------------------
     def loadExistingOrders(self):
         pass
 
@@ -431,6 +393,7 @@ class TransactionController:
         return None
 
     def updateTransactionPromo(self):
+        if not self.activeTransactionPromo: return
         if not self.activeTransactionPromo: return
         if self.activeTransactionPromo.targetProductID:
             currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name

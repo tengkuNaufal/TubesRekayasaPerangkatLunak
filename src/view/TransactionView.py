@@ -110,21 +110,19 @@ class TransactionView(QWidget):
         # --- Member Info (UPDATED IMPLEMENTATION) ---
         memberBox = QFrame()
         memberBox.setStyleSheet(f"background-color: {self.colorPrimary}; border-radius: 15px;")
-        memberBox.setFixedHeight(90) # Sedikit diperbesar agar nyaman untuk input
+        memberBox.setFixedHeight(90) 
         self.addShadow(memberBox)
         
         mbLayout = QVBoxLayout(memberBox)
         mbLayout.setContentsMargins(15, 10, 15, 10)
         
-        # Title Label
         lblTitle = QLabel("Member Information")
         lblTitle.setStyleSheet("color: #A0Ceb6; font-size: 11px; font-weight: 600;")
         mbLayout.addWidget(lblTitle)
 
-        # Kita gunakan QStackedWidget untuk menukar antara Input dan Display
         self.memberStack = QStackedWidget()
         
-        # --- STATE 1: Input Mode (Belum ada member) ---
+        # --- STATE 1: Input Mode ---
         self.pageInput = QWidget()
         inputLayout = QHBoxLayout(self.pageInput)
         inputLayout.setContentsMargins(0, 0, 0, 0)
@@ -142,11 +140,9 @@ class TransactionView(QWidget):
             QLineEdit:focus { border: 1px solid #FFC107; background-color: rgba(255,255,255,0.2); }
         """)
         
-        # Tombol Plus (+)
         self.btnAddMember = QPushButton("+")
         self.btnAddMember.setFixedSize(35, 30)
         self.btnAddMember.setCursor(QCursor(Qt.PointingHandCursor))
-        self.btnAddMember.setToolTip("Tambah Member Baru")
         self.btnAddMember.setStyleSheet(f"""
             QPushButton {{ 
                 background-color: {self.colorAccent}; color: {self.colorPrimary}; 
@@ -158,12 +154,11 @@ class TransactionView(QWidget):
         inputLayout.addWidget(self.memberInput)
         inputLayout.addWidget(self.btnAddMember)
         
-        # --- STATE 2: Display Mode (Member terpilih) ---
+        # --- STATE 2: Display Mode ---
         self.pageDisplay = QWidget()
         displayLayout = QHBoxLayout(self.pageDisplay)
         displayLayout.setContentsMargins(0, 0, 0, 0)
 
-        # Info Nama & Poin
         infoVBox = QVBoxLayout()
         infoVBox.setSpacing(0)
         self.lblMemberName = QLabel("-")
@@ -173,11 +168,9 @@ class TransactionView(QWidget):
         infoVBox.addWidget(self.lblMemberName)
         infoVBox.addWidget(self.lblMemberPoint)
 
-        # Tombol Remove (X)
         self.btnRemoveMember = QPushButton("✕")
         self.btnRemoveMember.setFixedSize(30, 30)
         self.btnRemoveMember.setCursor(QCursor(Qt.PointingHandCursor))
-        self.btnRemoveMember.setToolTip("Hapus Member dari Transaksi")
         self.btnRemoveMember.setStyleSheet("""
             QPushButton { 
                 background-color: rgba(255,255,255,0.15); color: white; 
@@ -190,9 +183,8 @@ class TransactionView(QWidget):
         displayLayout.addStretch()
         displayLayout.addWidget(self.btnRemoveMember)
 
-        # Add pages to stack
-        self.memberStack.addWidget(self.pageInput)   # Index 0
-        self.memberStack.addWidget(self.pageDisplay) # Index 1
+        self.memberStack.addWidget(self.pageInput)   
+        self.memberStack.addWidget(self.pageDisplay) 
 
         mbLayout.addWidget(self.memberStack)
         rightContainer.addWidget(memberBox)
@@ -264,8 +256,6 @@ class TransactionView(QWidget):
         rightContainer.addLayout(methodRow)
         
         # --- Dynamic Input Area (Stacked Logic) ---
-        
-        # 1. CASH INPUT CONTAINER
         self.cashContainer = QWidget()
         cashLayout = QVBoxLayout(self.cashContainer)
         cashLayout.setContentsMargins(0, 0, 0, 0)
@@ -279,7 +269,6 @@ class TransactionView(QWidget):
             QLineEdit:focus { border: 1px solid #104E3A; background-color: #F9FDFB; }
         """)
         
-        # Quick Money Buttons
         quickMoneyLayout = QHBoxLayout()
         self.btnMoneyPas = self.createQuickMoneyBtn("Uang Pas")
         self.btnMoney50 = self.createQuickMoneyBtn("+50K")
@@ -289,7 +278,6 @@ class TransactionView(QWidget):
         quickMoneyLayout.addWidget(self.btnMoney50)
         quickMoneyLayout.addWidget(self.btnMoney100)
         
-        # Kembalian Label
         self.changeLabel = QLabel("Kembalian: Rp 0")
         self.changeLabel.setStyleSheet("font-size: 14px; font-weight: bold; color: #333; margin-top: 5px;")
 
@@ -297,7 +285,6 @@ class TransactionView(QWidget):
         cashLayout.addLayout(quickMoneyLayout)
         cashLayout.addWidget(self.changeLabel)
         
-        # 2. CARD INPUT CONTAINER
         self.cardInput = QLineEdit()
         self.cardInput.setPlaceholderText("Masukkan Nomor Kartu / Referensi")
         self.cardInput.setFixedHeight(45)
@@ -305,9 +292,8 @@ class TransactionView(QWidget):
             QLineEdit { background-color: #F0F0F0; border: none; border-radius: 8px; padding: 10px; }
             QLineEdit:focus { border: 1px solid #104E3A; background-color: #fff; }
         """)
-        self.cardInput.hide() # Hidden by default (Cash active)
+        self.cardInput.hide() 
 
-        # Add to layout
         rightContainer.addWidget(self.cashContainer)
         rightContainer.addWidget(self.cardInput)
 
@@ -315,7 +301,6 @@ class TransactionView(QWidget):
         self.confirmBtn = QPushButton("Konfirmasi Pembayaran")
         self.confirmBtn.setFixedHeight(50)
         self.confirmBtn.setCursor(QCursor(Qt.PointingHandCursor))
-        # Default style (Disabled gray)
         self.confirmBtn.setEnabled(False)
         self.confirmBtn.setStyleSheet(f"""
             QPushButton {{ background-color: {self.colorDisabled}; color: white; font-size: 14px; font-weight: bold; border-radius: 12px; border: none; }}
@@ -325,7 +310,7 @@ class TransactionView(QWidget):
 
         mainLayout.addLayout(rightContainer, 35)
         
-        # Quick Money Logic
+        # Connect Signals
         self.btnMoneyPas.clicked.connect(self.setMoneyPas)
         self.btnMoney50.clicked.connect(lambda: self.addQuickMoney(50000))
         self.btnMoney100.clicked.connect(lambda: self.addQuickMoney(100000))
@@ -381,7 +366,8 @@ class TransactionView(QWidget):
         """)
         return btn
 
-    def createProductCard(self, name, price, imgFile, category):
+    # UPDATE: Menambahkan parameter STOCK pada fungsi createProductCard
+    def createProductCard(self, name, price, imgFile, category, stock=0):
         card = QFrame(); card.setFixedSize(180, 220)
         card.setStyleSheet("""
             QFrame { background-color: white; border-radius: 15px; border: 1px solid #f0f0f0; }
@@ -389,27 +375,40 @@ class TransactionView(QWidget):
         """)
         self.addShadow(card)
         
-        # Refactored attributes to camelCase
         card.productName = name
         card.productPrice = price
         card.productCategory = category
 
         layout = QVBoxLayout(card); layout.setContentsMargins(10, 10, 10, 10)
+        
+        # Container Gambar dan Label Stok
+        imgContainer = QWidget()
+        imgLayout = QHBoxLayout(imgContainer); imgLayout.setContentsMargins(0,0,0,0)
+        
         pic = QLabel(); pic.setAlignment(Qt.AlignCenter)
         pix = QPixmap(imgFile)
         if not pix.isNull(): pic.setPixmap(pix.scaled(140, 100, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         else: pic.setText("No Image")
         
+        # --- LABEL STOCK (NEW) ---
+        stockLabel = QLabel(f"Stok: {stock}")
+        stockColor = "#d1fae5" if stock > 0 else "#fee2e2" # Hijau vs Merah
+        textColor = "#065f46" if stock > 0 else "#991b1b"
+        stockLabel.setStyleSheet(f"background-color: {stockColor}; color: {textColor}; border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: bold;")
+        
+        # Layout untuk menumpuk stok di atas gambar (sederhana menggunakan VBox di dalam Card)
+        # Idealnya pakai QStackLayout, tapi disini kita taruh label stok di atas nama saja atau di pojok
+        
+        layout.addWidget(stockLabel, alignment=Qt.AlignRight) # Stock di pojok kanan atas
+        layout.addWidget(pic)
+        
         nameLbl = QLabel(name); nameLbl.setWordWrap(True)
         nameLbl.setStyleSheet("font-weight: bold; font-size: 14px; border: none; margin-top: 5px;")
         priceLbl = QLabel(f"Rp {price:,.0f}"); priceLbl.setStyleSheet(f"color: {self.colorPrimary}; font-weight: bold; border: none;")
         
-        layout.addWidget(pic); layout.addWidget(nameLbl); layout.addWidget(priceLbl); layout.addStretch()
+        layout.addWidget(nameLbl); layout.addWidget(priceLbl); layout.addStretch()
         return card
 
-    # =================================================================
-    # LOGIC ITEM ORDER
-    # =================================================================
     def appendOrderItem(self, itemData):
         rowFrame = QFrame()
         rowFrame.setStyleSheet("background-color: white; border-radius: 12px; border: 1px solid #eee;")
@@ -435,8 +434,10 @@ class TransactionView(QWidget):
         btnMinus = QPushButton("-"); btnMinus.setFixedSize(25, 30); btnMinus.setCursor(QCursor(Qt.PointingHandCursor))
         btnMinus.setStyleSheet("border:none; color: #555; font-weight: bold;")
         qtyLabel = QLabel("1"); qtyLabel.setAlignment(Qt.AlignCenter); qtyLabel.setStyleSheet("border:none; font-weight: bold;")
+        
+        # Tombol Plus (akan kita referensikan untuk logic disable stock)
         btnPlus = QPushButton("+"); btnPlus.setFixedSize(25, 30); btnPlus.setCursor(QCursor(Qt.PointingHandCursor))
-        btnPlus.setStyleSheet(f"border:none; background-color: {self.colorPrimary}; color: white; border-radius: 4px;")
+        btnPlus.setStyleSheet(f"QPushButton {{ border:none; background-color: {self.colorPrimary}; color: white; border-radius: 4px; }} QPushButton:disabled {{ background-color: #cccccc; }}")
         
         qtyLayout.addWidget(btnMinus); qtyLayout.addWidget(qtyLabel); qtyLayout.addWidget(btnPlus)
         lblTotalItem = QLabel(f"Rp {itemData['price']:,.0f}"); lblTotalItem.setStyleSheet(f"color: {self.colorPrimary}; font-weight: bold; border: none;")
@@ -444,13 +445,12 @@ class TransactionView(QWidget):
 
         layout.addLayout(topLayout); layout.addWidget(lblUnitPrice); layout.addLayout(btmLayout)
 
-        # Dictionary keys and variables now strictly camelCase
         itemCard = {
             "frame": rowFrame,
             "qtyLabel": qtyLabel,
             "lblQty": qtyLabel,
             "lblTotalItem": lblTotalItem,
-            "btnPlus": btnPlus,
+            "btnPlus": btnPlus, # Simpan referensi tombol plus
             "btnMinus": btnMinus,
             "btnDel": delBtn
         }
@@ -471,9 +471,6 @@ class TransactionView(QWidget):
         self.subtotalLabel.setText(f"Rp {subtotal:,.0f}")
         self.totalAmountLabel.setText(f"Rp {subtotal:,.0f}")
         
-    # =================================================================
-    # PAYMENT & VALIDATION LOGIC
-    # =================================================================
     def selectMethod(self, btn):
         self.cashBtn.setChecked(False)
         self.cardBtn.setChecked(False)
@@ -481,18 +478,12 @@ class TransactionView(QWidget):
         btn.setChecked(True)
         self.paymentMethod = btn.text()
         
-        # Atur Visibility Container
         if btn.text() == "Cash":
-            self.cashContainer.show()
-            self.cardInput.hide()
-            self.cashInput.setFocus()
+            self.cashContainer.show(); self.cardInput.hide(); self.cashInput.setFocus()
         elif btn.text() == "Card":
-            self.cashContainer.hide()
-            self.cardInput.show()
-            self.cardInput.setFocus()
-        else: # E-Wallet
-            self.cashContainer.hide()
-            self.cardInput.hide()
+            self.cashContainer.hide(); self.cardInput.show(); self.cardInput.setFocus()
+        else: 
+            self.cashContainer.hide(); self.cardInput.hide()
 
     def addQuickMoney(self, amount):
         currentText = self.cashInput.text()
@@ -503,24 +494,15 @@ class TransactionView(QWidget):
     def setMoneyPas(self):
         self.cashInput.setText(str(int(self.currentTotalValue)))
 
-    # --- FUNGSI VALIDASI UTAMA ---
     def changePaymentStatus(self, orderItems):
-        # Default: Disable dulu
         isValid = False
-        
-        # Cek jika keranjang kosong -> selalu disable
         if not orderItems:
-            self.setConfirmEnabled(False)
-            return
+            self.setConfirmEnabled(False); return
 
-        # LOGIKA PER METODE
         if self.paymentMethod == "Cash":
-            # Validasi Nominal Uang
             text = self.cashInput.text()
             cashPaid = int(text) if text.isdigit() else 0
             diff = cashPaid - self.currentTotalValue
-            
-            # Update Label Kembalian
             if diff >= 0:
                 self.changeLabel.setText(f"Kembalian: Rp {diff:,.0f}")
                 self.changeLabel.setStyleSheet(f"font-size: 14px; font-weight: bold; color: {self.colorPrimary}; margin-top: 5px;")
@@ -529,19 +511,10 @@ class TransactionView(QWidget):
                 self.changeLabel.setText(f"Kurang: Rp {diff:,.0f}")
                 self.changeLabel.setStyleSheet(f"font-size: 14px; font-weight: bold; color: {self.colorDanger}; margin-top: 5px;")
                 isValid = False
-
         elif self.paymentMethod == "Card":
-            # Validasi Input Kartu (Harus ada isi)
-            if self.cardInput.text().strip():
-                isValid = True
-            else:
-                isValid = False
-
+            if self.cardInput.text().strip(): isValid = True
         elif self.paymentMethod == "E-Wallet":
-            # E-Wallet selalu valid (Asumsi scan di alat terpisah/otomatis)
             isValid = True
-
-        # Terapkan state ke tombol
         self.setConfirmEnabled(isValid)
 
     def setConfirmEnabled(self, enabled):
@@ -556,23 +529,17 @@ class TransactionView(QWidget):
                 QPushButton {{ background-color: {self.colorDisabled}; color: white; font-size: 14px; font-weight: bold; border-radius: 12px; border: none; }}
             """)
 
-    # =================================================================
-    # FILTERING
-    # =================================================================
     def selectCategory(self, category):
         for btn in self.categoryButtons:
             if btn.text() == category: btn.setChecked(True)
             else: btn.setChecked(False)
 
     def filterProducts(self, category):
-        # Hide/Show items in Grid
         for i in range(self.scrollLayout.count()):
             widget = self.scrollLayout.itemAt(i).widget()
             if widget:
-                if category == "All" or widget.productCategory == category:
-                    widget.show()
-                else:
-                    widget.hide() 
+                if category == "All" or widget.productCategory == category: widget.show()
+                else: widget.hide() 
 
     def filterProductsAdvanced(self, category, keyword):
         for i in reversed(range(self.scrollLayout.count())):
@@ -581,10 +548,8 @@ class TransactionView(QWidget):
         
         row, col = 0, 0
         for card in self.productCards:
-            # Menggunakan atribut camelCase
             matchCategory = (category == "All" or card.productCategory == category)
             matchKeyword = (keyword in card.productName.lower())
-
             if matchCategory and matchKeyword:
                 self.scrollLayout.addWidget(card, row, col)
                 col += 1
