@@ -1,7 +1,7 @@
 import sys
 from PyQt5.QtWidgets import QMessageBox, QApplication
-from model.MemberModel import Member, MemberRepository
-from view.MemberView import MemberView, MemberFormDialog
+from ..model.MemberModel import Member, MemberRepository
+from ..view.MemberView import MemberView, MemberFormDialog
 
 class MemberController:
     def __init__(self):
@@ -23,6 +23,7 @@ class MemberController:
 
         self.view.editMember = self.handleEdit
         self.view.deleteMember = self.handleDelete
+        self.view.btnBack.clicked.connect(self.view.close)
 
     def refreshData(self):
         """Mengambil ulang data dari DB dan menampilkannya di tabel"""
@@ -108,4 +109,3 @@ class MemberController:
     def run(self):
         """Menampilkan UI"""
         self.view.show()
-
