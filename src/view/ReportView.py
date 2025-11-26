@@ -1,8 +1,9 @@
+import os
 import sys
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, 
     QPushButton, QFrame, QGridLayout, QScrollArea, QSizePolicy,
-    QGraphicsDropShadowEffect
+    QGraphicsDropShadowEffect,QMessageBox, QInputDialog
 )
 from PyQt5.QtCore import Qt, QSize
 from PyQt5.QtGui import QIcon, QColor, QFont
@@ -221,6 +222,7 @@ class ReportView(QWidget):
         side_layout.addWidget(self.best_seller_frame)
         
         self.content_layout.addWidget(side_panel, 1, 3, 1, 1) 
+        btn_export.clicked.connect(self.handleExport)
 
         scroll.setWidget(content_widget)
         main_layout.addWidget(scroll)
@@ -467,3 +469,85 @@ class ReportView(QWidget):
             row_layout.addWidget(lbl_total)
             
             layout.addWidget(item_widget)
+
+    
+    def handleExport(self):
+        # 1. Dialog Pilihan yang Lebih Spesifik
+        options = [
+            "Weekly Report (PDF)", 
+            "Monthly Report (PDF)", 
+            "Yearly Report (PDF)", 
+            "All Reports Combined (PDF)",
+            "Excel Export (All)"
+        ]
+        
+        item, ok = QInputDialog.getItem(self, "Export Report", 
+                                        "Select report type:", options, 0, False)
+        
+        if not ok:
+            return
+
+        try:
+            # 2. Tentukan Konfigurasi berdasarkan Pilihan
+            folder_path = "exports"
+            if not os.path.exists(folder_path):
+                os.makedirs(folder_path)
+
+            export_func = None
+            kwargs = {} # Argument tambahan untuk fungsi controller
+            
+            if "Weekly" in item:
+                base_name = "Weekly_Report"
+                extension = ".pdf"
+                export_func = self.controller.exportToPDF
+                kwargs = {"report_scope": "week"}
+                
+            elif "Monthly" in item:
+                base_name = "Monthly_Report"
+                extension = ".pdf"
+                export_func = self.controller.exportToPDF
+                kwargs = {"report_scope": "month"}
+                
+            elif "Yearly" in item:
+                base_name = "Yearly_Report"
+                extension = ".pdf"
+                export_func = self.controller.exportToPDF
+                kwargs = {"report_scope": "year"}
+                
+            elif "Combined" in item:
+                base_name = "Complete_Report"
+                extension = ".pdf"
+                export_func = self.controller.exportToPDF
+                kwargs = {"report_scope": "all"}
+                
+            else: # Excel
+                base_name = "Transaction_Data"
+                extension = ".xlsx"
+                export_func = self.controller.exportToExcel
+                # Excel function di controller Anda saat ini tidak butuh parameter scope
+                # karena dia memang mengexport 3 sheet sekaligus.
+
+            # 3. Loop Nama Unik
+            i = 1
+            final_filename = ""
+            while True:
+                temp_filename = f"{base_name}_{i}{extension}"
+                if not os.path.exists(os.path.join(folder_path, temp_filename)):
+                    final_filename = temp_filename
+                    break 
+                i += 1
+
+            # 4. Eksekusi
+            # Unpack kwargs using **
+            path = export_func(filename=final_filename, **kwargs)
+            
+            if path:
+                abs_path = os.path.abspath(path)
+                QMessageBox.information(self, "Success", f"Report exported successfully!\n\nSaved to:\n{abs_path}")
+
+        except Exception as e:
+            print(f"Error exporting report: {e}")
+            import traceback
+            traceback.print_exc()
+            QMessageBox.critical(self, "Error", f"Failed to export report.\n{str(e)}")
+        
