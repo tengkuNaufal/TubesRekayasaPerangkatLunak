@@ -54,6 +54,7 @@ class TransactionController:
         
         self.view.selectCategory("All")
         self.view.filterProducts("All")
+        self.view.filterProductsAdvanced("All", "")
 
     def connectUI(self):
         self.view.cashBtn.clicked.connect(lambda: self.selectMethod(self.view.cashBtn))
@@ -365,7 +366,8 @@ class TransactionController:
 
     def filterProductsAndSelect(self, category):
         self.view.selectCategory(category)
-        self.view.filterProducts(category)
+        current_keyword = self.view.searchBox.text().lower()
+        self.view.filterProductsAdvanced(category, current_keyword)
 
     def applyFilter(self):
         keyword = self.view.searchBox.text().lower()
