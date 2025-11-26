@@ -40,6 +40,10 @@ class MemberRepository:
         """, (query, query))
         rows = self.c.fetchall()
         return [Member(*row) for row in rows]
+    
+    def checkPhoneNumberExist(self, phoneNumber):
+        """Mengecek apakah phone_number sudah digunakan atau belum"""
+        return self.searchMembers(phoneNumber) != []
 
     def createMember(self, member: Member):
         self.c.execute("""

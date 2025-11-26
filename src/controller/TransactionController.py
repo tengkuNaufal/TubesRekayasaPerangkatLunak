@@ -85,6 +85,9 @@ class TransactionController:
             if not data['phoneNumber'].isdigit():
                 QMessageBox.warning(self.view, "Validasi Gagal", "Nomor HP harus berupa angka saja!")
                 return
+            if self.memberRepo.checkPhoneNumberExist(data['phoneNumber']):
+                QMessageBox.warning(self.view, "Invalid Data", "Nomor Telepon Sudah Terdaftar!")
+                return
             new_member = Member(name=data['name'], phoneNumber=data['phoneNumber'], point=data['point'])
             self.memberRepo.createMember(new_member)
             saved_members = self.memberRepo.searchMembers(data['phoneNumber'])
