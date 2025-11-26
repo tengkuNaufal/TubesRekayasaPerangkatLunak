@@ -101,11 +101,9 @@ class BuyXGetYPromo(Promo):
         if not self.isValid():
             return 0
 
-        # Group size = X + Y (contoh: 2 + 1 = 3)
-        groupSize = self.buyQty + self.freeQty
 
         # Bonus = 1 free tiap groupSize pembelian
-        return paidQty // groupSize
+        return self.freeQty*(paidQty // self.buyQty)
     
 # ============================================================
 # REPOSITORY: PromoRepository
