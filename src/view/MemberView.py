@@ -7,10 +7,11 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QFont, QPixmap
+import os
 
-# --- CONFIGURATION ---
+
 COLOR_PRIMARY = "#006C3F"
-COLOR_BG_MAIN = "#F8F8F8"
+COLOR_BG_MAIN = "#fcf8f5"
 COLOR_BG_WHITE = "#FFFFFF"
 COLOR_BORDER = "#EBDDD7"
 COLOR_TEXT_MAIN = "#2B2B2B"
@@ -47,23 +48,31 @@ class MemberView(QWidget):
         headerLayout.setContentsMargins(32, 0, 32, 0)
 
         # Back Button
-        btnBack = QPushButton("←  Back to Dashboard")
-        btnBack.setCursor(Qt.PointingHandCursor)
-        btnBack.setStyleSheet(f"border: none; background: transparent; color: {COLOR_PRIMARY}; font-weight: 600; font-size: 14px;")
+        self.btnBack = QPushButton("←  Back to Dashboard")
+        self.btnBack.setCursor(Qt.PointingHandCursor)
+        self.btnBack.setStyleSheet(f"border: none; background: transparent; color: {COLOR_PRIMARY}; font-weight: 600; font-size: 14px;")
 
-        # Logo Text
-        lblLogo = QLabel("ca//sync")
-        lblLogo.setStyleSheet(f"color: {COLOR_PRIMARY}; font-weight: 900; font-size: 20px; margin-left: 15px;")
+        # --- LOGO IMAGE ---
+        #lblLogo = QLabel()
+        
+        # Mencari path gambar logo relatif dari file ini
+        #current_dir = os.path.dirname(os.path.abspath(__file__))
+        #logo_path = os.path.join(current_dir, "../assets/logo.png")
+    
+        #pixmap = QPixmap(logo_path)
+        #scaled_pixmap = pixmap.scaledToHeight(60, Qt.SmoothTransformation)
+        #lblLogo.setPixmap(scaled_pixmap)
+        #lblLogo.setStyleSheet("margin-left: 5px;")
         
         # Separator
         sep = QFrame()
         sep.setFixedSize(1, 30)
         sep.setStyleSheet(f"background-color: {COLOR_BORDER};")
 
-        headerLayout.addWidget(btnBack)
+        headerLayout.addWidget(self.btnBack)
         headerLayout.addSpacing(10)
         headerLayout.addWidget(sep)
-        headerLayout.addWidget(lblLogo)
+        #headerLayout.addWidget(lblLogo)
         headerLayout.addStretch()
         
         mainLayout.addWidget(headerFrame)
@@ -81,7 +90,7 @@ class MemberView(QWidget):
         
         titleBox = QVBoxLayout()
         lblTitle = QLabel("Member Loyalty Control")
-        lblTitle.setStyleSheet(f"font-family: 'Georgia', serif; font-size: 30px; color: {COLOR_PRIMARY}; font-weight: bold;")
+        lblTitle.setStyleSheet(f"font-family: 'Segoe UI', serif; font-size: 24px; color: {COLOR_PRIMARY}; font-weight: bold;")
         lblDesc = QLabel("Manage registered members, phone numbers, and loyalty points.")
         lblDesc.setStyleSheet(f"color: {COLOR_TEXT_MUTED}; font-size: 14px;")
         titleBox.addWidget(lblTitle)

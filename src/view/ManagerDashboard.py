@@ -8,6 +8,7 @@ from src.view.PromoView import PromoView
 from src.controller.ProductController import ProductController
 from src.controller.EmployeeController import EmployeeController 
 from src.controller.InventoryController import InventoryController
+from ..controller.MemberController import MemberController
 from src.controller.PromoController import PromoController
 from src.model.ProductModel import ProductRepository
 from src.model.TransactionModel import TransactionRepository
@@ -67,6 +68,7 @@ class ManagerDashboard(QMainWindow):
         self.logoutCallback = logoutCallback
         self.empController = EmployeeController()
         self.invController = None 
+        self.memController = None
         self.prodRepo = ProductRepository()
         self.transRepo = TransactionRepository()
         self.promoRepo = PromoRepository()
@@ -135,7 +137,7 @@ class ManagerDashboard(QMainWindow):
         self.cardInv = DashboardCard("Inventory Management", "Manage stock, restock levels", "📦", self.openInventoryManager)
         self.cardPromo = DashboardCard("Promotion Management", "Create/edit discount promos", "🎁", self.openPromoManager)
         self.cardReport = DashboardCard("Reports & Analytics", "Access sales and profit insights", "📊", self.openReportManager)
-        self.cardSetting = DashboardCard("System Settings", "Backup data, user permissions", "⚙️", self.showNotImplemented)
+        self.cardSetting = DashboardCard("Member Management", "Manage member data", "🪪", self.openMemberManager)
 
         gridLayout.addWidget(self.cardEmp, 0, 0); gridLayout.addWidget(self.cardProd, 0, 1); gridLayout.addWidget(self.cardInv, 0, 2)
         gridLayout.addWidget(self.cardPromo, 1, 0); gridLayout.addWidget(self.cardReport, 1, 1); gridLayout.addWidget(self.cardSetting, 1, 2)
@@ -168,6 +170,10 @@ class ManagerDashboard(QMainWindow):
     def openProductManager(self):
         self.prodWindow = ProductController()
         self.prodWindow.run()
+    
+    def openMemberManager(self):
+        self.memController = MemberController()
+        self.memController.run()
 
     def refreshStats(self):
         """Mengambil data real-time dari database dan memperbarui kartu statistik"""
