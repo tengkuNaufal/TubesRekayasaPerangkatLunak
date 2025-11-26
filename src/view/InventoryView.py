@@ -34,15 +34,10 @@ class InventoryView(QWidget):
         self.searchBar.setStyleSheet("padding: 8px; border-radius: 8px; border: 1px solid #ccc;")
         self.searchBar.textChanged.connect(self.controller.handle_search)
 
-        self.btnAdd = QPushButton("+ Add Product")
-        self.btnAdd.setCursor(Qt.PointingHandCursor)
-        self.btnAdd.setStyleSheet("background-color: #104E3A; color: white; padding: 10px 15px; border-radius: 8px; font-weight: bold;")
-        self.btnAdd.clicked.connect(self.controller.handle_add_new_stock)
 
         headerLayout.addWidget(lblTitle)
         headerLayout.addStretch()
         headerLayout.addWidget(self.searchBar)
-        headerLayout.addWidget(self.btnAdd)
         mainLayout.addLayout(headerLayout)
 
         # --- ALERT AREA (Low Stock) ---
