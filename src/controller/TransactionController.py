@@ -23,11 +23,6 @@ class TransactionController:
         self.memberRepo = MemberRepository()
         self.currentMember = None
         
-        
-        # --- Init Member Logic ---
-        self.memberRepo = MemberRepository()
-        self.currentMember = None
-        
         self.activeTransactionPromo = None
         self.orderItems = []
         self.total = 0
@@ -337,7 +332,8 @@ class TransactionController:
         self.transactionRepo.insertTransaction(transaction)
 
         latestTransaction = self.transactionRepo.getAll()[-1]
-        printTransaction(latestTransaction, self.productRepo)
+        memberName = "-" if not self.currentMember else self.currentMember.name
+        printTransaction(latestTransaction, self.productRepo, memberName)
         
         QMessageBox.information(self.view, "Sukses", "Transaksi Berhasil & Stok Terupdate!")
 
