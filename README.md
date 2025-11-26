@@ -1,5 +1,7 @@
 # Cashync POS — README
 
+![casync](https://github.com/user-attachments/assets/37e2b6de-1c5b-4f98-8cca-aa67bd4092b2)
+
 Cashync adalah aplikasi Point of Sale (POS) berbasis Python yang menggunakan SQLite sebagai database lokal serta PyQt5 untuk antarmuka pengguna.
 
 
