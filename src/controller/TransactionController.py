@@ -186,12 +186,16 @@ class TransactionController:
             finalPrice = promo.applyPromo(product.price)
 
         productPromo = self.getApplicablePromo(product.productID)
+        freeQty = 0
+        if name == self.getFreeName:
+            freeQty = self.getFreeQty
+        
         itemData = {
             "name": name,
             "price": finalPrice,
-            "qty": 1,
+            "qty": 0,
             "promo": productPromo,
-            "freeQty": 0,
+            "freeQty": freeQty,
             "card": None,
             "maxStock": currentStock # Simpan max stock di item data
         }
@@ -201,6 +205,8 @@ class TransactionController:
         itemData["card"]["btnDel"].clicked.connect(lambda: self.deleteOrderItem(itemData))
         itemData["card"]["btnPlus"].clicked.connect(lambda: self.changeQty(itemData, 1))
         itemData["card"]["btnMinus"].clicked.connect(lambda: self.changeQty(itemData, -1))
+
+        self.changeQty(itemData, 1)
         
         # Cek jika stok cuma 1, langsung disable plus
         if currentStock == 1:
@@ -236,8 +242,11 @@ class TransactionController:
         if promo and promo.promoType == "buyXGetY" and promo.isValid():
             self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
             self.getFreeQty = promo.applyPromo(item["qty"])
-            if item["name"] == self.getFreeName:
-                item["freeQty"] = self.getFreeQty
+            if item["name"] != self.getFreeName:
+                for item2 in self.orderItems:
+                    if item2["name"] == self.getFreeName:
+                        item2["freeQty"] = self.getFreeQty
+                        break
              
         item["card"]["qtyLabel"].setText(str(newQty))
         self.updateTotals()
@@ -262,7 +271,7 @@ class TransactionController:
     def updateTotals(self):
         calculated_total = 0
         for item in self.orderItems:
-            paidQty = item["qty"] - item["freeQty"]
+            paidQty = max((item["qty"] - item["freeQty"]), 0)
             rowTotal = item["price"] * paidQty
             item["card"]["lblTotalItem"].setText(f"Rp {rowTotal:,.0f}")
             calculated_total += rowTotal
