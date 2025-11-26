@@ -302,8 +302,8 @@ class ReportController:
                             break
                         
                     if (not name) and (not category):
-                        print("Data produk dengan ID " + item + " tidak dapat ditemukan")
-                        return
+                        name = f"Unknown Product ({item})"
+                        category = "Uncategorized"
                     
                     newItem = {
                         "id": item,
@@ -315,7 +315,7 @@ class ReportController:
                     i += 1
                     prev = item
                     if isFirst:
-                        isFirst == False
+                        isFirst = False
                         i = 0
             currentMemberID = transaction[3] if len(transaction) > 3 else None
 
@@ -350,7 +350,10 @@ class ReportController:
         
         result = []
         for mid, total in sorted_members:
-            name = self.repoMember.getMemberByID(mid).name
+            # Mengambil nama member, pastikan repoMember tersedia
+            member = self.repoMember.getMemberByID(mid)
+            name = member.name if member else f"Unknown ({mid})"
+            
             result.append({
                 "name": name, 
                 "total": total,
@@ -358,6 +361,14 @@ class ReportController:
             })
             
         return result
+
+    # --- FITUR BARU: TOTAL MEMBERS ---
+    def getTotalMembers(self):
+        """
+        Mengembalikan total jumlah member yang terdaftar di database.
+        """
+        members = self.repoMember.getAllMembers()
+        return len(members)
 
     def exportToExcel(self, filename: str):
         try:
