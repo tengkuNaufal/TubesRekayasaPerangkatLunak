@@ -1,0 +1,5 @@
+#Libraries yang digunakan untuk aplikasi Casync
+
+pyqt5, matplotlib, openpyxl, reportlab, pandas
+
+Requirement tambahan : K-Lite Codec Pack (rekomendasi)
