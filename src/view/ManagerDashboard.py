@@ -1,7 +1,7 @@
 from PyQt5.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
                              QLabel, QPushButton, QGridLayout, QFrame, QGraphicsDropShadowEffect, QMessageBox)
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QCursor
+from PyQt5.QtGui import QCursor, QPixmap
 from datetime import datetime
 from src.view.FormEmployee import FormEmployee
 from src.view.PromoView import PromoView
@@ -105,7 +105,12 @@ class ManagerDashboard(QMainWindow):
 
         # HEADER
         headerLayout = QHBoxLayout()
-        logoLabel = QLabel("ca⚡ync"); logoLabel.setStyleSheet("font-size: 24px; font-weight: 900; color: #0f5132;")
+        IMAGE_PATH = "src/assets/logo.png"
+        logoLabel = QLabel() 
+        logo_pixmap = QPixmap(IMAGE_PATH)
+        scaled_pixmap = logo_pixmap.scaledToWidth(120, Qt.SmoothTransformation) 
+        logoLabel.setPixmap(scaled_pixmap)
+        logoLabel.setAlignment(Qt.AlignCenter) 
         titleText = QLabel("Cashync Manager Panel"); titleText.setStyleSheet("font-size: 16px; color: #0f5132; margin-left: 10px;")
         
         userBadge = QLabel(f"Hello, {self.user.username}!")

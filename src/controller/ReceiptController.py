@@ -2,7 +2,7 @@ import webbrowser
 import os
 from src.model.PromoModel import PromoRepository  # [BARU] Import Promo Repo
 
-def generateStrukHtml(transaction, product_repo, member_name=""):
+def generateStrukHtml(transaction, product_repo, member_name):
     """
     transaction: object Transaction
     product_repo: instance ProductRepository
@@ -131,7 +131,7 @@ def generateStrukHtml(transaction, product_repo, member_name=""):
     """
     return html_content
 
-def printTransaction(transaction, product_repo, member_name=""):
+def printTransaction(transaction, product_repo, member_name):
     html = generateStrukHtml(transaction, product_repo, member_name)
     # Simpan di folder temp atau current
     filename = f"struk_{transaction.transactionID}.html"

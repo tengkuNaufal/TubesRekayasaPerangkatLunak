@@ -41,8 +41,12 @@ class TransactionView(QWidget):
 
         # 1. Header
         headerLayout = QHBoxLayout()
-        logoLabel = QLabel("ca⚡ync")
-        logoLabel.setStyleSheet(f"font-size: 24px; font-weight: 900; color: {self.colorPrimary};")
+        IMAGE_PATH = "src/assets/logo.png"
+        logoLabel = QLabel() 
+        logo_pixmap = QPixmap(IMAGE_PATH)
+        scaled_pixmap = logo_pixmap.scaledToWidth(120, Qt.SmoothTransformation) 
+        logoLabel.setPixmap(scaled_pixmap)
+        logoLabel.setAlignment(Qt.AlignCenter) 
         
         subtitleLayout = QVBoxLayout()
         titleApp = QLabel("Cashync POS")
@@ -244,9 +248,9 @@ class TransactionView(QWidget):
         methodRow = QHBoxLayout()
         methodRow.setSpacing(10)
         
-        self.cashBtn = self.createPaymentBtn("Cash", "img/cash_icon.png") 
-        self.cardBtn = self.createPaymentBtn("Card", "img/card_icon.png")
-        self.ewalletBtn = self.createPaymentBtn("E-Wallet", "img/qr_icon.png")
+        self.cashBtn = self.createPaymentBtn("Cash", "src/assets/cash_icon.png") 
+        self.cardBtn = self.createPaymentBtn("Card", "src/assets/card_icon.png")
+        self.ewalletBtn = self.createPaymentBtn("E-Wallet", "src/assets/qr_icon.png")
         
         self.cashBtn.setChecked(True)
         

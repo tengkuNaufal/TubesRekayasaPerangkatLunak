@@ -1,11 +1,13 @@
+import os
 import sys
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, 
     QPushButton, QFrame, QGridLayout, QScrollArea, QSizePolicy,
-    QGraphicsDropShadowEffect
+    QGraphicsDropShadowEffect, QMessageBox, QInputDialog
 )
 from PyQt5.QtCore import Qt, QSize
-from PyQt5.QtGui import QIcon, QColor, QFont
+from PyQt5.QtGui import QIcon, QColor, QFont, QCursor
+import os
 
 # Matplotlib untuk Grafik
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
@@ -13,19 +15,18 @@ from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
-# Import Controller
 from src.controller.ReportController import ReportController
 
 # --- KONSTANTA WARNA ---
-COLOR_BG = "#F4F7FE"
+COLOR_BG = "#fcf8f5" 
 COLOR_WHITE = "#FFFFFF"
-COLOR_PRIMARY = "#006C3F"     # Hijau
-COLOR_ACCENT = "#F2CA1E"      # Kuning
+COLOR_PRIMARY = "#0f5132" 
+COLOR_PRIMARY_HOVER = "#0a3622"
+COLOR_ACCENT = "#F2CA1E"
 COLOR_TEXT_DARK = "#2B3674"
 COLOR_TEXT_GRAY = "#A3AED0"
 COLOR_GREEN_TEXT = "#05CD99"
 
-# --- HELPER UNTUK EFEK BAYANGAN (SHADOW) ---
 def apply_shadow(widget, blur=20, x=0, y=5, alpha=15):
     shadow = QGraphicsDropShadowEffect()
     shadow.setBlurRadius(blur)
@@ -37,31 +38,17 @@ def apply_shadow(widget, blur=20, x=0, y=5, alpha=15):
 class KPICard(QFrame):
     def __init__(self, icon_char, title, value, percentage, bg_icon_color="#E6F7FF", text_icon_color="#006C3F"):
         super().__init__()
-        self.setStyleSheet(f"""
-            KPICard {{
-                background-color: {COLOR_WHITE};
-                border-radius: 20px;
-            }}
-        """)
-        self.setFixedHeight(160) 
-        apply_shadow(self)
-
+        self.setStyleSheet(f"KPICard {{ background-color: {COLOR_WHITE}; border-radius: 10px; border: 1px solid #e0e0e0; }}")
+        self.setFixedHeight(150) 
+        
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         
-        # Header
         header_layout = QHBoxLayout()
-        
         icon_lbl = QLabel(icon_char)
-        icon_lbl.setFixedSize(45, 45)
+        icon_lbl.setFixedSize(40, 40)
         icon_lbl.setAlignment(Qt.AlignCenter)
-        icon_lbl.setStyleSheet(f"""
-            background-color: {bg_icon_color};
-            color: {text_icon_color};
-            border-radius: 22px;
-            font-size: 20px;
-            font-weight: bold;
-        """)
+        icon_lbl.setStyleSheet(f"background-color: {bg_icon_color}; color: {text_icon_color}; border-radius: 20px; font-size: 18px; font-weight: bold;")
         
         self.perc_lbl = QLabel(f" {percentage}")
         self.perc_lbl.setStyleSheet(f"color: {COLOR_GREEN_TEXT}; font-weight: bold; font-size: 12px;")
@@ -70,12 +57,11 @@ class KPICard(QFrame):
         header_layout.addStretch()
         header_layout.addWidget(self.perc_lbl)
         
-        # Content
         title_lbl = QLabel(title)
-        title_lbl.setStyleSheet(f"color: {COLOR_TEXT_GRAY}; font-size: 14px;")
+        title_lbl.setStyleSheet(f"color: {COLOR_TEXT_GRAY}; font-size: 13px;")
         
         self.value_lbl = QLabel(value)
-        self.value_lbl.setStyleSheet(f"color: {COLOR_TEXT_DARK}; font-size: 24px; font-weight: bold;")
+        self.value_lbl.setStyleSheet(f"color: {COLOR_PRIMARY}; font-size: 22px; font-weight: bold;")
         
         self.unit_lbl = QLabel("")
         self.unit_lbl.setStyleSheet(f"color: {COLOR_TEXT_GRAY}; font-size: 12px;")
@@ -89,10 +75,9 @@ class KPICard(QFrame):
 class ChartWidget(QFrame):
     def __init__(self):
         super().__init__()
-        self.setStyleSheet(f"background-color: {COLOR_WHITE}; border-radius: 20px;")
+        self.setStyleSheet(f"background-color: {COLOR_WHITE}; border-radius: 10px; border: 1px solid #e0e0e0;")
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(15, 15, 15, 15)
-        apply_shadow(self)
 
 class ReportView(QWidget):
     def __init__(self):
@@ -108,148 +93,169 @@ class ReportView(QWidget):
 
         # Main Layout
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(30, 30, 30, 30)
+        main_layout.setContentsMargins(0, 0, 0, 0) # Zero margins for full header
+        main_layout.setSpacing(0)
 
-        # --- HEADER ---
-        header_layout = QHBoxLayout()
-        title = QLabel("Reports & Analytics")
-        title.setStyleSheet(f"color: {COLOR_TEXT_DARK}; font-size: 28px; font-weight: 800;")
+        # --- 1. NAVIGATION HEADER ---
+        navFrame = QFrame()
+        navFrame.setFixedHeight(70)
+        navFrame.setStyleSheet("QFrame { background-color: white; border-bottom: 1px solid #e0e0e0; }")
         
+        navLayout = QHBoxLayout(navFrame)
+        navLayout.setContentsMargins(30, 0, 30, 0)
+        navLayout.setSpacing(20)
+
+        # Tombol Back
+        self.btnBack = QPushButton("←  Back to Dashboard")
+        self.btnBack.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnBack.setStyleSheet(f"""
+            QPushButton {{ 
+                color: {COLOR_PRIMARY}; 
+                font-weight: bold; 
+                font-size: 14px; 
+                border: none; 
+                background: transparent; 
+                text-align: left; 
+            }}
+            QPushButton:hover {{ color: {COLOR_PRIMARY_HOVER}; text-decoration: underline; }}
+        """)
+        self.btnBack.clicked.connect(self.close)
+
+        separator = QFrame()
+        separator.setFixedSize(1, 25)
+        separator.setStyleSheet("background-color: #e0e0e0;")
+
+        navLayout.addWidget(self.btnBack)
+        navLayout.addWidget(separator)
+        navLayout.addStretch()
+        main_layout.addWidget(navFrame)
+
+        # --- 2. CONTENT CONTAINER (Scrollable) ---
+        contentWidget = QWidget()
+        contentLayout = QVBoxLayout(contentWidget)
+        contentLayout.setContentsMargins(30, 30, 30, 30)
+        contentLayout.setSpacing(20)
+
+        # --- PAGE HEADER WITH FILTERS & EXPORT BUTTON ---
+        header_layout = QHBoxLayout()
+        text_layout = QVBoxLayout()
+        title = QLabel("Reports & Analytics")
+        title.setStyleSheet(f"color: {COLOR_PRIMARY}; font-size: 24px; font-weight: bold;")
+        sub = QLabel("Business performance insights")
+        sub.setStyleSheet("color: #666; font-size: 14px;")
+        text_layout.addWidget(title); text_layout.addWidget(sub)
+        
+        # Filter Dropdown
         self.filter_date = QComboBox()
         self.filter_date.addItems(["This Week", "This Month", "This Year"])
         self.filter_date.currentTextChanged.connect(self.onFilterChange)
         self.filter_date.setCursor(Qt.PointingHandCursor)
-        
-        filter_cashier = QComboBox()
-        filter_cashier.addItems(["All Cashiers"])
-        
-        filter_cat = QComboBox()
-        filter_cat.addItems(["All Categories"])
-        
-        btn_export = QPushButton(" Export Report")
-        btn_export.setCursor(Qt.PointingHandCursor)
-        btn_export.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {COLOR_ACCENT};
-                color: #4A3E00;
-                font-weight: bold;
-                border-radius: 10px;
-                padding: 8px 20px;
-                font-size: 13px;
-            }}
-            QPushButton:hover {{ background-color: #D4B01A; }}
-        """)
-        
-        combo_style = f"""
+        self.filter_date.setStyleSheet(f"""
             QComboBox {{
                 background-color: {COLOR_WHITE};
-                color: {COLOR_TEXT_DARK};
-                border-radius: 10px;
-                padding: 6px 15px;
-                min-width: 110px;
-                border: none;
+                color: #333;
+                border-radius: 5px;
+                padding: 8px 15px;
+                min-width: 120px;
+                border: 1px solid #ccc;
                 font-weight: 600;
             }}
             QComboBox::drop-down {{ border: 0px; }}
-        """
-        self.filter_date.setStyleSheet(combo_style)
-        filter_cashier.setStyleSheet(combo_style)
-        filter_cat.setStyleSheet(combo_style)
+        """)
 
-        header_layout.addWidget(title)
+        # --- EXPORT BUTTON (NEW) ---
+        self.btnExport = QPushButton("📄 Export Report")
+        self.btnExport.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnExport.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {COLOR_PRIMARY};
+                color: white;
+                border: none;
+                padding: 8px 15px;
+                border-radius: 5px;
+                font-weight: bold;
+                font-size: 13px;
+            }}
+            QPushButton:hover {{ background-color: {COLOR_PRIMARY_HOVER}; }}
+        """)
+        self.btnExport.clicked.connect(self.handleExport)
+
+        header_layout.addLayout(text_layout)
         header_layout.addStretch()
         header_layout.addWidget(self.filter_date)
-        header_layout.addWidget(filter_cashier)
-        header_layout.addWidget(filter_cat)
-        header_layout.addWidget(btn_export)
+        header_layout.addSpacing(10) # Jarak antara dropdown dan tombol
+        header_layout.addWidget(self.btnExport)
         
-        main_layout.addLayout(header_layout)
-        main_layout.addSpacing(25)
+        contentLayout.addLayout(header_layout)
 
-        # --- SCROLL AREA ---
+        # --- GRID DASHBOARD ---
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setStyleSheet("border: none; background: transparent;")
         
-        content_widget = QWidget()
-        self.content_layout = QGridLayout(content_widget)
-        self.content_layout.setSpacing(25)
-        self.content_layout.setContentsMargins(5, 5, 5, 5)
+        grid_container = QWidget()
+        self.grid_layout = QGridLayout(grid_container)
+        self.grid_layout.setSpacing(20)
+        self.grid_layout.setContentsMargins(5, 5, 5, 5)
         
-        # --- LAYOUT CONFIGURATION (PERUBAHAN DI SINI) ---
-        # Kita ubah rasionya menjadi 2:2:2:1 (Sidebar dapat 1 bagian penuh)
-        # Atau agar lebih lebar lagi untuk sidebar: 2:2:2:1.5 
-        # Kita gunakan integer, jadi: 4:4:4:3 (Sidebar hampir selebar chart)
-        
-        self.content_layout.setColumnStretch(0, 2) # Chart Kiri
-        self.content_layout.setColumnStretch(1, 2) # Chart Tengah
-        self.content_layout.setColumnStretch(2, 2) # Chart Kanan
-        self.content_layout.setColumnStretch(3, 2) # Sidebar (LEBIH LEBAR SEKARANG)
+        self.grid_layout.setColumnStretch(0, 1)
+        self.grid_layout.setColumnStretch(1, 1)
+        self.grid_layout.setColumnStretch(2, 1)
+        self.grid_layout.setColumnStretch(3, 1)
 
-        # --- ROW 1: KPI CARDS ---
-        self.card_revenue = KPICard("$", "Total Revenue", "Rp 0", "↗ 0%", bg_icon_color="#E9FBF3", text_icon_color="#05CD99")
-        self.card_trans = KPICard("🧾", "Total Transactions", "0", "↗ 0%", bg_icon_color="#F4F7FE", text_icon_color="#4318FF")
+        # ROW 1: KPI CARDS
+        self.card_revenue = KPICard("$", "Total Revenue", "Rp 0", "", bg_icon_color="#E9FBF3", text_icon_color="#05CD99")
+        self.card_trans = KPICard("🧾", "Total Transactions", "0", "", bg_icon_color="#F4F7FE", text_icon_color="#4318FF")
         self.card_top = KPICard("🏆", "Top-Selling Product", "-", "0 units", bg_icon_color="#FFF9E0", text_icon_color="#FFB547")
-        self.card_member = KPICard("👥", "New Members", "0", "↗ 0%", bg_icon_color="#F3EFFF", text_icon_color="#A16EFF")
+        self.card_member = KPICard("👥", "Total Members", "0", "", bg_icon_color="#F3EFFF", text_icon_color="#A16EFF")
 
-        self.content_layout.addWidget(self.card_revenue, 0, 0)
-        self.content_layout.addWidget(self.card_trans, 0, 1)
-        self.content_layout.addWidget(self.card_top, 0, 2)
-        self.content_layout.addWidget(self.card_member, 0, 3) 
+        self.grid_layout.addWidget(self.card_revenue, 0, 0)
+        self.grid_layout.addWidget(self.card_trans, 0, 1)
+        self.grid_layout.addWidget(self.card_top, 0, 2)
+        self.grid_layout.addWidget(self.card_member, 0, 3) 
 
-        # --- ROW 2: CHARTS & LISTS ---
-        # 1. Sales Trend Chart (Line) -> Span 2 kolom
+        # ROW 2: CHARTS & LISTS
+        # Sales Trend (Span 2)
         self.chart_trend_frame = ChartWidget()
         self.createSalesTrendChart()
-        self.content_layout.addWidget(self.chart_trend_frame, 1, 0, 1, 2) 
+        self.grid_layout.addWidget(self.chart_trend_frame, 1, 0, 1, 2) 
         
-        # 2. Product Performance (Bar) -> Span 1 kolom
+        # Product Performance (Span 1)
         self.chart_prod_frame = ChartWidget()
         self.createProductPerfChart()
-        self.content_layout.addWidget(self.chart_prod_frame, 1, 2, 1, 1)
+        self.grid_layout.addWidget(self.chart_prod_frame, 1, 2, 1, 1)
 
-        # 3. Side Panel -> Kolom 3
+        # Side Panel (Span 1)
         side_panel = QWidget()
         side_layout = QVBoxLayout(side_panel)
         side_layout.setContentsMargins(0, 0, 0, 0)
-        side_layout.setSpacing(25)
+        side_layout.setSpacing(20)
+        
+        def createListFrame(title_text):
+            frame = QFrame()
+            frame.setStyleSheet(f"background-color: {COLOR_WHITE}; border-radius: 10px; border: 1px solid #e0e0e0;")
+            l = QVBoxLayout(frame)
+            t = QLabel(title_text)
+            t.setStyleSheet(f"color: {COLOR_PRIMARY}; font-weight: bold; font-size: 16px;")
+            l.addWidget(t)
+            
+            ic = QWidget()
+            il = QVBoxLayout(ic); il.setContentsMargins(0, 10, 0, 0); il.setAlignment(Qt.AlignTop); il.setSpacing(10)
+            s = QScrollArea(); s.setWidget(ic); s.setWidgetResizable(True); s.setStyleSheet("border: none;")
+            l.addWidget(s)
+            return frame
 
-        self.high_val_frame = self.createListFrame("Top 10 Spenders") # Judul Baru
-        self.best_seller_frame = self.createListFrame("Best Sellers")
+        self.high_val_frame = createListFrame("Top 10 Spenders")
+        self.best_seller_frame = createListFrame("Best Sellers")
 
         side_layout.addWidget(self.high_val_frame)
         side_layout.addWidget(self.best_seller_frame)
         
-        self.content_layout.addWidget(side_panel, 1, 3, 1, 1) 
+        self.grid_layout.addWidget(side_panel, 1, 3, 1, 1) 
 
-        scroll.setWidget(content_widget)
-        main_layout.addWidget(scroll)
-
-    def createListFrame(self, title_text):
-        frame = QFrame()
-        frame.setStyleSheet(f"background-color: {COLOR_WHITE}; border-radius: 20px;")
-        apply_shadow(frame)
-        
-        layout = QVBoxLayout(frame)
-        layout.setContentsMargins(20, 20, 20, 20)
-        
-        title = QLabel(title_text)
-        title.setStyleSheet(f"color: {COLOR_TEXT_DARK}; font-weight: bold; font-size: 18px;")
-        layout.addWidget(title)
-        
-        item_container = QWidget()
-        item_layout = QVBoxLayout(item_container)
-        item_layout.setContentsMargins(0, 10, 0, 0)
-        item_layout.setAlignment(Qt.AlignTop)
-        item_layout.setSpacing(10)
-        
-        scroll = QScrollArea()
-        scroll.setWidget(item_container)
-        scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("border: none;")
-        
-        layout.addWidget(scroll)
-        return frame
+        scroll.setWidget(grid_container)
+        contentLayout.addWidget(scroll)
+        main_layout.addWidget(contentWidget)
 
     def createSalesTrendChart(self):
         self.fig_trend = Figure(figsize=(5, 4), dpi=100, facecolor=COLOR_WHITE)
@@ -259,7 +265,7 @@ class ReportView(QWidget):
         
         layout = self.chart_trend_frame.layout
         title = QLabel("Sales Trend")
-        title.setStyleSheet(f"color: {COLOR_TEXT_DARK}; font-weight: bold; font-size: 18px;")
+        title.setStyleSheet(f"color: {COLOR_PRIMARY}; font-weight: bold; font-size: 16px;")
         layout.addWidget(title)
         layout.addWidget(self.canvas_trend)
 
@@ -270,17 +276,15 @@ class ReportView(QWidget):
         
         layout = self.chart_prod_frame.layout
         title = QLabel("Product Performance")
-        title.setStyleSheet(f"color: {COLOR_TEXT_DARK}; font-weight: bold; font-size: 18px;")
+        title.setStyleSheet(f"color: {COLOR_PRIMARY}; font-weight: bold; font-size: 16px;")
         layout.addWidget(title)
         layout.addWidget(self.canvas_prod)
 
     def onFilterChange(self, text):
-        if "Week" in text:
-            self.refreshData("week")
-        elif "Month" in text:
-            self.refreshData("month")
-        elif "Year" in text:
-            self.refreshData("years")
+        if "Week" in text: self.refreshData("week")
+        elif "Month" in text: self.refreshData("month")
+        elif "Year" in text: self.refreshData("years")
+
 
     def refreshData(self, period_type="week"):
         try:
@@ -290,20 +294,21 @@ class ReportView(QWidget):
             processed_data = self.controller.convertData(raw_data)
             if processed_data is None: processed_data = []
 
-            categories_data = self.controller.getDataForEachCategory(processed_data)
+            raw_categories = self.controller.getDataForEachCategory(processed_data)
+            categories_data = [c for c in raw_categories if c['cat'] != "Uncategorized"]
             products_data = self.controller.getDataForEachProduct(processed_data)
             
             date_range = self.controller.getDateRangeByType(period_type)
             days_data = self.controller.getDataForEachDay(processed_data, date_range)
             
             total_rev = sum([d['revenue'] for d in days_data])
-            total_qty = sum([d['qty'] for d in days_data])
             total_trans = len(processed_data)
             
+            valid_products = [p for p in products_data if "Unknown Product" not in p['name']]
             top_product_name = "-"
             top_product_qty = 0
-            if products_data:
-                sorted_prods = sorted(products_data, key=lambda x: x['qty'], reverse=True)
+            if valid_products:
+                sorted_prods = sorted(valid_products, key=lambda x: x['qty'], reverse=True)
                 top_product_name = sorted_prods[0]['name']
                 top_product_qty = sorted_prods[0]['qty']
 
@@ -312,7 +317,10 @@ class ReportView(QWidget):
             self.card_top.value_lbl.setText(f"{top_product_name}")
             self.card_top.perc_lbl.setText(f"{top_product_qty} units sold")
 
-            # Charts Update
+            total_members = self.controller.getTotalMembers()
+            self.card_member.value_lbl.setText(f"{total_members}")
+            self.card_member.perc_lbl.setText("")
+
             self.ax_trend.clear()
             dates = [d['date'] for d in days_data]
             revenues = [d['revenue'] for d in days_data]
@@ -331,35 +339,30 @@ class ReportView(QWidget):
             self.ax_prod.clear()
             cat_names = [c['cat'] for c in categories_data]
             cat_qtys = [c['qty'] for c in categories_data]
-            self.ax_prod.bar(cat_names, cat_qtys, color=COLOR_ACCENT, width=0.6, zorder=3)
+            self.ax_prod.bar(cat_names, cat_qtys, color=COLOR_ACCENT, width=0.6)
             self.ax_prod.spines['top'].set_visible(False)
             self.ax_prod.spines['right'].set_visible(False)
             self.ax_prod.spines['left'].set_visible(False)
             self.ax_prod.spines['bottom'].set_color('#E0E0E0')
-            self.ax_prod.grid(axis='y', linestyle='--', alpha=0.5, color='#CCCCCC', zorder=0)
-            self.ax_prod.tick_params(axis='x', colors='#888', labelsize=9, length=0)
+            self.ax_prod.grid(axis='y', linestyle='--', alpha=0.5, color='#CCCCCC')
+            self.ax_prod.tick_params(axis='x', colors='#888', labelsize=8, length=0, rotation=15)
             self.ax_prod.tick_params(axis='y', colors='#888', labelsize=9, length=0)
             self.canvas_prod.draw()
 
-            # Lists
             self.updateBestSellerList(products_data)
-            
-            # --- UPDATE TOP SPENDERS LIMIT 10 ---
             top_spenders = self.controller.getTopSpenders(processed_data, limit=10)
             self.updateTopSpendersList(top_spenders)
 
         except Exception as e:
             print(f"Error refreshing data: {e}")
-            import traceback
-            traceback.print_exc()
 
     def updateBestSellerList(self, products_data):
         container = self.best_seller_frame.findChild(QScrollArea).widget()
         layout = container.layout()
-        for i in reversed(range(layout.count())): 
-            layout.itemAt(i).widget().setParent(None)
+        for i in reversed(range(layout.count())): layout.itemAt(i).widget().setParent(None)
 
-        sorted_prods = sorted(products_data, key=lambda x: x['qty'], reverse=True)[:5]
+        valid_products = [p for p in products_data if "Unknown Product" not in p['name']]
+        sorted_prods = sorted(valid_products, key=lambda x: x['qty'], reverse=True)[:5]
 
         for idx, prod in enumerate(sorted_prods):
             item_widget = QWidget()
@@ -367,9 +370,9 @@ class ReportView(QWidget):
             h_layout.setContentsMargins(0, 5, 0, 5)
             
             rank = QLabel(str(idx + 1))
-            rank.setFixedSize(26, 26)
+            rank.setFixedSize(24, 24)
             rank.setAlignment(Qt.AlignCenter)
-            rank.setStyleSheet(f"background-color: {COLOR_PRIMARY}; color: white; border-radius: 13px; font-weight: bold; font-size: 11px;")
+            rank.setStyleSheet(f"background-color: {COLOR_PRIMARY}; color: white; border-radius: 12px; font-weight: bold; font-size: 11px;")
             
             info_layout = QVBoxLayout()
             name_lbl = QLabel(prod['name'])
@@ -379,91 +382,129 @@ class ReportView(QWidget):
             info_layout.addWidget(name_lbl)
             info_layout.addWidget(unit_lbl)
             
-            trend = QLabel("↗")
-            trend.setStyleSheet(f"color: {COLOR_GREEN_TEXT}; font-size: 14px; font-weight: bold;")
-            
-            h_layout.addWidget(rank)
-            h_layout.addSpacing(10)
-            h_layout.addLayout(info_layout)
-            h_layout.addStretch()
-            h_layout.addWidget(trend)
+            h_layout.addWidget(rank); h_layout.addSpacing(10); h_layout.addLayout(info_layout); h_layout.addStretch()
             layout.addWidget(item_widget)
 
     def updateTopSpendersList(self, data):
         container = self.high_val_frame.findChild(QScrollArea).widget()
         layout = container.layout()
-        for i in reversed(range(layout.count())): 
-            layout.itemAt(i).widget().setParent(None)
+        for i in reversed(range(layout.count())): layout.itemAt(i).widget().setParent(None)
 
         if not data:
-            lbl = QLabel("No member transactions")
-            lbl.setStyleSheet("color: #999; padding: 10px; font-style: italic;")
-            lbl.setAlignment(Qt.AlignCenter)
-            layout.addWidget(lbl)
+            layout.addWidget(QLabel("No data"))
             return
 
-        # Warna Medali untuk Juara 1, 2, 3
         medal_colors = ["#FFD700", "#C0C0C0", "#CD7F32"] 
 
         for idx, item in enumerate(data):
-            name = item['name']
-            total = item['total']
-            
-            # --- LOGIKA WARNA MEDALI ---
-            if idx < 3:
-                # Top 3 (Emas, Perak, Perunggu)
-                color_border = medal_colors[idx]
-                color_rank_bg = medal_colors[idx]
-                color_rank_text = "white"
-                font_weight = "bold"
-            else:
-                # Rank 4-10 (Standard)
-                color_border = "#E0E0E0" # Abu-abu muda
-                color_rank_bg = "#F0F0F0" 
-                color_rank_text = "#666"
-                font_weight = "normal"
+            color_rank = medal_colors[idx] if idx < 3 else "#eee"
+            text_color = "white" if idx < 3 else "#333"
 
             item_widget = QWidget()
-            apply_shadow(item_widget, blur=5, alpha=10, y=2)
-            item_widget.setStyleSheet(f"""
-                QWidget {{
-                    background-color: #FAFAFA; 
-                    border-radius: 10px; 
-                    border-left: 5px solid {color_border};
-                    margin-bottom: 5px;
-                }}
-            """)
+            item_widget.setStyleSheet(f"background-color: #fafafa; border-radius: 5px; border: 1px solid #eee; margin-bottom: 2px;")
             
             row_layout = QHBoxLayout(item_widget)
-            row_layout.setContentsMargins(15, 12, 15, 12)
+            row_layout.setContentsMargins(10, 8, 10, 8)
             
-            # Circle Rank
             lbl_rank = QLabel(str(idx + 1))
-            lbl_rank.setFixedSize(28, 28)
+            lbl_rank.setFixedSize(24, 24)
             lbl_rank.setAlignment(Qt.AlignCenter)
-            # Style dinamis berdasarkan rank
-            lbl_rank.setStyleSheet(f"""
-                background-color: {color_rank_bg}; 
-                color: {color_rank_text}; 
-                border-radius: 14px; 
-                font-weight: {font_weight}; font-size: 11px;
-            """)
+            lbl_rank.setStyleSheet(f"background-color: {color_rank}; color: {text_color}; border-radius: 12px; font-weight: bold; font-size: 11px;")
             
             info_layout = QVBoxLayout()
-            lbl_name = QLabel(name)
-            lbl_name.setStyleSheet("font-weight: bold; color: #333; border: none; font-size: 13px;")
-            lbl_tag = QLabel("Top Spender" if idx < 3 else "Member")
-            lbl_tag.setStyleSheet("color: #888; font-size: 10px; border: none;")
+            lbl_name = QLabel(item['name'])
+            lbl_name.setStyleSheet("font-weight: bold; color: #333; font-size: 13px; border: none;")
             info_layout.addWidget(lbl_name)
-            info_layout.addWidget(lbl_tag)
             
-            lbl_total = QLabel(f"Rp {total:,.0f}".replace(",", "."))
-            lbl_total.setStyleSheet(f"color: {COLOR_PRIMARY}; font-weight: bold; font-size: 13px; border: none;")
+            lbl_total = QLabel(f"Rp {item['total']:,.0f}".replace(",", "."))
+            lbl_total.setStyleSheet(f"color: {COLOR_PRIMARY}; font-weight: bold; font-size: 12px; border: none;")
             
             row_layout.addWidget(lbl_rank)
-            row_layout.addSpacing(12)
+            row_layout.addSpacing(10)
             row_layout.addLayout(info_layout)
             row_layout.addStretch()
             row_layout.addWidget(lbl_total)
             
             layout.addWidget(item_widget)
+
+    
+    def handleExport(self):
+        # 1. Dialog Pilihan yang Lebih Spesifik
+        options = [
+            "Weekly Report (PDF)", 
+            "Monthly Report (PDF)", 
+            "Yearly Report (PDF)", 
+            "All Reports Combined (PDF)",
+            "Excel Export (All)"
+        ]
+        
+        item, ok = QInputDialog.getItem(self, "Export Report", 
+                                        "Select report type:", options, 0, False)
+        
+        if not ok:
+            return
+
+        try:
+            # 2. Tentukan Konfigurasi berdasarkan Pilihan
+            folder_path = "exports"
+            if not os.path.exists(folder_path):
+                os.makedirs(folder_path)
+
+            export_func = None
+            kwargs = {} # Argument tambahan untuk fungsi controller
+            
+            if "Weekly" in item:
+                base_name = "Weekly_Report"
+                extension = ".pdf"
+                export_func = self.controller.exportToPDF
+                kwargs = {"report_scope": "week"}
+                
+            elif "Monthly" in item:
+                base_name = "Monthly_Report"
+                extension = ".pdf"
+                export_func = self.controller.exportToPDF
+                kwargs = {"report_scope": "month"}
+                
+            elif "Yearly" in item:
+                base_name = "Yearly_Report"
+                extension = ".pdf"
+                export_func = self.controller.exportToPDF
+                kwargs = {"report_scope": "year"}
+                
+            elif "Combined" in item:
+                base_name = "Complete_Report"
+                extension = ".pdf"
+                export_func = self.controller.exportToPDF
+                kwargs = {"report_scope": "all"}
+                
+            else: # Excel
+                base_name = "Transaction_Data"
+                extension = ".xlsx"
+                export_func = self.controller.exportToExcel
+                # Excel function di controller Anda saat ini tidak butuh parameter scope
+                # karena dia memang mengexport 3 sheet sekaligus.
+
+            # 3. Loop Nama Unik
+            i = 1
+            final_filename = ""
+            while True:
+                temp_filename = f"{base_name}_{i}{extension}"
+                if not os.path.exists(os.path.join(folder_path, temp_filename)):
+                    final_filename = temp_filename
+                    break 
+                i += 1
+
+            # 4. Eksekusi
+            # Unpack kwargs using **
+            path = export_func(filename=final_filename, **kwargs)
+            
+            if path:
+                abs_path = os.path.abspath(path)
+                QMessageBox.information(self, "Success", f"Report exported successfully!\n\nSaved to:\n{abs_path}")
+
+        except Exception as e:
+            print(f"Error exporting report: {e}")
+            import traceback
+            traceback.print_exc()
+            QMessageBox.critical(self, "Error", f"Failed to export report.\n{str(e)}")
+        

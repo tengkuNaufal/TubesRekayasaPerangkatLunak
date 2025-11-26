@@ -1,9 +1,9 @@
 from PyQt5.QtWidgets import (QWidget, QLabel, QLineEdit, QPushButton, 
                              QVBoxLayout, QHBoxLayout, QFrame, QGraphicsDropShadowEffect,
                              QDialog, QMessageBox)
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QCursor
-from ..controller.LoginController import LoginController
+from PyQt5.QtCore import Qt, QSize
+from PyQt5.QtGui import QColor, QCursor, QPixmap
+from src.controller.LoginController import LoginController
 
 class ForgotPasswordDialog(QDialog):
     def __init__(self, controller):
@@ -30,7 +30,7 @@ class ForgotPasswordDialog(QDialog):
         self.inputUser = QLineEdit()
         self.inputUser.setPlaceholderText("Masukkan username lama...")
         self.inputUser.setStyleSheet(self.inputStyle())
-   
+    
         self.labelPass = QLabel("Password Baru:")
         self.labelPass.setStyleSheet("font-weight: bold; color: #555;")
         
@@ -103,9 +103,14 @@ class FormLogin(QWidget):
         leftLayout = QVBoxLayout(leftContainer)
         leftLayout.setAlignment(Qt.AlignCenter)
 
-        illustrationLabel = QLabel("🛒") 
+        CASHIER_ILLUSTRATION_PATH = "src/assets/cashier.png"
+        illustrationLabel = QLabel()
         illustrationLabel.setAlignment(Qt.AlignCenter)
-        illustrationLabel.setStyleSheet("font-size: 100px;")
+        cashier_pixmap = QPixmap(CASHIER_ILLUSTRATION_PATH)
+        scaled_illustration = cashier_pixmap.scaled(QSize(300, 300), 
+                                                    Qt.KeepAspectRatio, 
+                                                    Qt.SmoothTransformation)
+        illustrationLabel.setPixmap(scaled_illustration)
         
         titleLabel = QLabel("Sistem Kasir Retail")
         titleLabel.setStyleSheet("font-size: 28px; font-weight: bold; color: #0f5132; margin-top: 20px;")
@@ -146,13 +151,12 @@ class FormLogin(QWidget):
         cardLayout.setContentsMargins(40, 40, 40, 40)
         cardLayout.setSpacing(15)
 
-        logoLabel = QLabel("ca⚡ync") 
-        logoLabel.setAlignment(Qt.AlignCenter)
-        logoLabel.setStyleSheet("font-size: 24px; font-weight: 900; color: #0f5132; margin-bottom: 10px;")
-
-        headerLabel = QLabel("Point of Sale System")
-        headerLabel.setAlignment(Qt.AlignCenter)
-        headerLabel.setStyleSheet("font-size: 14px; color: #666; margin-bottom: 20px;")
+        IMAGE_PATH = "src/assets/logo.png"
+        logoLabel = QLabel() 
+        logo_pixmap = QPixmap(IMAGE_PATH)
+        scaled_pixmap = logo_pixmap.scaledToWidth(120, Qt.SmoothTransformation) 
+        logoLabel.setPixmap(scaled_pixmap)
+        logoLabel.setAlignment(Qt.AlignCenter) 
 
         self.inputUser = QLineEdit()
         self.inputUser.setPlaceholderText("Masukkan username")
@@ -199,7 +203,6 @@ class FormLogin(QWidget):
         self.btnForgot.clicked.connect(self.showForgotPasswordForm)
 
         cardLayout.addWidget(logoLabel)
-        cardLayout.addWidget(headerLabel)
         
         lblUser = QLabel("Username")
         lblUser.setStyleSheet("font-weight: bold; font-size: 12px; color: #333;")
