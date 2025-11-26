@@ -31,6 +31,8 @@ class TransactionController:
         self.activeTransactionPromo = None
         self.orderItems = []
         self.total = 0
+        self.getFreeName = None
+        self.getFreeQty = 0
 
         # Initialize dummy products if database is empty
         if self.productRepo.countProducts() == 0:
@@ -232,7 +234,10 @@ class TransactionController:
         
         promo = item["promo"]
         if promo and promo.promoType == "buyXGetY" and promo.isValid():
-             item["freeQty"] = promo.applyPromo(item["qty"])
+            self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
+            self.getFreeQty = promo.applyPromo(item["qty"])
+            if item["name"] == self.getFreeName:
+                item["freeQty"] = self.getFreeQty
              
         item["card"]["qtyLabel"].setText(str(newQty))
         self.updateTotals()
@@ -414,7 +419,10 @@ class TransactionController:
                 if activePromo.promoType == "DISCOUNT":
                     item["price"] = activePromo.applyPromo(item["price"])
                 elif activePromo.promoType == "buyXGetY":
-                    item["freeQty"] = activePromo.applyPromo(item["qty"])
+                    self.getFreeQty = activePromo.applyPromo(item["qty"])
+                    self.getFreeName = self.productRepo.getProductByID(activePromo.freeProductID).name
+                    if item["name"] == self.getFreeName:
+                        item["freeQty"] = self.getFreeQty
                 return
 
     def getDataForReport(self, start: datetime, end: datetime):
