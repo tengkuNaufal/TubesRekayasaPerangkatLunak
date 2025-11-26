@@ -2,9 +2,17 @@ from PyQt5.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QLabel, QPushButton, QGridLayout, QFrame, QGraphicsDropShadowEffect, QMessageBox)
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QCursor
-
-from .FormEmployee import FormEmployee
-from ..controller.EmployeeController import EmployeeController 
+from datetime import datetime
+from src.view.FormEmployee import FormEmployee
+from src.view.PromoView import PromoView
+from src.controller.ProductController import ProductController
+from src.controller.EmployeeController import EmployeeController 
+from src.controller.InventoryController import InventoryController
+from src.controller.PromoController import PromoController
+from src.model.ProductModel import ProductRepository
+from src.model.TransactionModel import TransactionRepository
+from src.model.PromoModel import PromoRepository
+from src.view.ReportView import ReportView
 
 class DashboardCard(QFrame):
     def __init__(self, title, subtitle, iconText, callback=None):
@@ -58,10 +66,36 @@ class ManagerDashboard(QMainWindow):
         self.user = user
         self.logoutCallback = logoutCallback
         self.empController = EmployeeController()
+        self.invController = None 
+        self.prodRepo = ProductRepository()
+        self.transRepo = TransactionRepository()
+        self.promoRepo = PromoRepository()
         self.setWindowTitle("Cashync Manager Panel")
         self.resize(1200, 800) 
         self.setStyleSheet("background-color: #fcf8f5;") 
         self.initUI()
+        self.refreshStats()
+
+    def openPromoManager(self):
+        self.promoWindow = PromoView()
+        self.promoCtrl = PromoController(self.promoWindow)
+        self.promoWindow.closeEvent = lambda event: self.refreshStats() 
+        self.promoWindow.show()
+    
+    def openInventoryManager(self):
+        self.invController = InventoryController()
+        self.invView = self.invController.get_view()
+        originalClose = self.invView.closeEvent
+        def newClose(event):
+            originalClose(event) if originalClose else None
+            self.refreshStats()
+            event.accept()
+        self.invView.closeEvent = newClose
+        self.invView.show()
+
+    def openReportManager(self):
+        self.reportWindow = ReportView()
+        self.reportWindow.show()
 
     def initUI(self):
         centralWidget = QWidget()
@@ -92,10 +126,10 @@ class ManagerDashboard(QMainWindow):
 
         gridLayout = QGridLayout(); gridLayout.setSpacing(25) 
         self.cardEmp = DashboardCard("Employee Management", "Manage staff data and roles", "👥", self.openEmployeeManager)
-        self.cardProd = DashboardCard("Product & Price Control", "View/edit product details and pricing", "🏷️", self.showNotImplemented)
-        self.cardInv = DashboardCard("Inventory Management", "Manage stock, restock levels", "📦", self.showNotImplemented)
-        self.cardPromo = DashboardCard("Promotion Management", "Create/edit discount promos", "🎁", self.showNotImplemented)
-        self.cardReport = DashboardCard("Reports & Analytics", "Access sales and profit insights", "📊", self.showNotImplemented)
+        self.cardProd = DashboardCard("Product & Price Control", "View/edit product details and pricing", "🏷️", self.openProductManager)
+        self.cardInv = DashboardCard("Inventory Management", "Manage stock, restock levels", "📦", self.openInventoryManager)
+        self.cardPromo = DashboardCard("Promotion Management", "Create/edit discount promos", "🎁", self.openPromoManager)
+        self.cardReport = DashboardCard("Reports & Analytics", "Access sales and profit insights", "📊", self.openReportManager)
         self.cardSetting = DashboardCard("System Settings", "Backup data, user permissions", "⚙️", self.showNotImplemented)
 
         gridLayout.addWidget(self.cardEmp, 0, 0); gridLayout.addWidget(self.cardProd, 0, 1); gridLayout.addWidget(self.cardInv, 0, 2)
@@ -103,12 +137,14 @@ class ManagerDashboard(QMainWindow):
 
         # STATS
         statsLayout = QHBoxLayout(); statsLayout.setSpacing(20)
-        employeeList = self.empController.getEmployeeList() 
-        employeeCount = len(employeeList)
-        self.statEmployeeCard = StatCard("Total Employees", str(employeeCount))
-        
-        statsLayout.addWidget(self.statEmployeeCard); statsLayout.addWidget(StatCard("Active Products", "156"))
-        statsLayout.addWidget(StatCard("Today's Sales", "Rp 2.4M")); statsLayout.addWidget(StatCard("Active Promos", "8"))
+        self.statEmployeeCard = StatCard("Total Employees", "0")
+        self.statProductCard = StatCard("Active Products", "0")
+        self.statSalesCard = StatCard("Today's Sales", "Rp 0")
+        self.statPromoCard = StatCard("Active Promos", "0")
+        statsLayout.addWidget(self.statEmployeeCard)
+        statsLayout.addWidget(self.statProductCard)
+        statsLayout.addWidget(self.statSalesCard)
+        statsLayout.addWidget(self.statPromoCard)
 
         mainLayout.addLayout(headerLayout); mainLayout.addSpacing(10); mainLayout.addWidget(dashboardTitle)
         mainLayout.addWidget(dashboardSub); mainLayout.addSpacing(10); mainLayout.addLayout(gridLayout)
@@ -124,10 +160,53 @@ class ManagerDashboard(QMainWindow):
         self.empWindow.employeeDataChanged.connect(self.refreshStats)
         self.empWindow.show()
 
+    def openProductManager(self):
+        self.prodWindow = ProductController()
+        self.prodWindow.run()
+
     def refreshStats(self):
-        employeeList = self.empController.getEmployeeList()
-        newCount = len(employeeList)
-        self.statEmployeeCard.updateValue(newCount)
+        """Mengambil data real-time dari database dan memperbarui kartu statistik"""
+        
+        # 1. Total Employees
+        try:
+            employeeList = self.empController.getEmployeeList()
+            self.statEmployeeCard.updateValue(len(employeeList))
+        except Exception as e:
+            print(f"Error fetching employees: {e}")
+
+        # 2. Active Products
+        try:
+            products = self.prodRepo.getAllProducts() # Mengambil dari ProductModel
+            # Menghitung produk yang ada di database
+            self.statProductCard.updateValue(len(products))
+        except Exception as e:
+            print(f"Error fetching products: {e}")
+
+        # 3. Today's Sales
+        try:
+            transactions = self.transRepo.getAll() # Mengambil dari TransactionModel
+            today = datetime.now().date()
+            total_sales = 0
+            
+            if transactions:
+                for t in transactions:
+                    # t.date adalah object datetime, kita ambil date()-nya saja untuk perbandingan
+                    if t.date.date() == today:
+                        total_sales += t.totalPayment
+            
+            # Format rupiah tanpa desimal
+            self.statSalesCard.updateValue(f"Rp {total_sales:,.0f}")
+        except Exception as e:
+            print(f"Error fetching sales: {e}")
+
+        # 4. Active Promos
+        try:
+            promos = self.promoRepo.getAllPromos() # Mengambil dari PromoModel
+            # Filter promo yang isActive == 1
+            active_count = len([p for p in promos if p.isActive])
+            self.statPromoCard.updateValue(active_count)
+        except Exception as e:
+            print(f"Error fetching promos: {e}")
 
     def showNotImplemented(self):
         QMessageBox.information(self, "Info", "Fitur ini belum diimplementasikan (Hanya Layout).")

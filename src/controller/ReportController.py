@@ -1,6 +1,7 @@
-from model.ReportModel import Report, ReportRepository
-from model.ProductModel import Product, ProductRepository
-from controller.TransactionController import TransactionController
+from src.model.ReportModel import Report, ReportRepository
+from src.model.ProductModel import Product, ProductRepository
+from src.model.TransactionModel import TransactionRepository
+from src.model.MemberModel import MemberRepository
 from datetime import datetime, timedelta
 import calendar
 
@@ -8,33 +9,12 @@ class ReportController:
     def __init__(self):
         self.repo = ReportRepository()
         self.repoProduct = ProductRepository()
+        self.repoTransaction = TransactionRepository()
+        self.repoMember = MemberRepository()
 
     def generateReport(self, type: str):
-        if "day" in type:
-            parts = type.split(",")
-            if len(parts) == 1:
-                return self.getTodayData().replace(type=type)
-            else:
-                return self.getXDayAgoData(parts[1]).replace(type=type)
-        elif "week" in type:
-            parts = type.split(",")
-            if len(parts) == 1:
-                return self.getThisWeekData().replace(type=type)
-            else:
-                return self.getXWeekAgoData(parts[1]).replace(type=type)
-        elif "month" in type:
-            parts = type.split(",")
-            if len(parts) == 1:
-                return self.getThisMonthData().replace(type=type)
-            else:
-                return self.getXMonthAgoData(parts[1]).replace(type=type)
-        elif "years" in type:
-            parts = type.split(",")
-            if len(parts) == 1:
-                return self.getThisYearData().replace(type=type)
-            else:
-                return self.getXYearAgoData(parts[1]).replace(type=type)
-        return None
+        dateRange = self.getDateRangeByType(type)
+        return self.getDataByDate(dateRange)
     
     def exportReport(self, report):
         self.repo.insertReport(report)
@@ -46,9 +26,37 @@ class ReportController:
         return self.repo.getAll()
     
     def getDataByDate(self, dateRange: tuple):
-        return TransactionController.getDataForReport(dateRange[0], dateRange[1])
+        return self.repoTransaction.getByDateRange(dateRange[0], dateRange[1])
 
-    def getTodayData(self):
+    def getDateRangeByType(self, type):
+        if "day" in type:
+            parts = type.split(",")
+            if len(parts) == 1:
+                return self.getTodayDateRange()
+            else:
+                return self.getXDayAgoDateRange(int(parts[1]))
+        elif "week" in type:
+            parts = type.split(",")
+            if len(parts) == 1:
+                return self.getThisWeekDateRange()
+            else:
+                return self.getXWeekAgoDateRange(int(parts[1]))
+        elif "month" in type:
+            parts = type.split(",")
+            if len(parts) == 1:
+                return self.getThisMonthDateRange()
+            else:
+                return self.getXMonthAgoDateRange(int(parts[1]))
+        elif "years" in type:
+            parts = type.split(",")
+            if len(parts) == 1:
+                return self.getThisYearDateRange()
+            else:
+                return self.getXYearAgoDateRange(int(parts[1]))
+        else:
+            return None
+        
+    def getTodayDateRange(self):
         start = datetime.now().replace(
             hour=datetime.min.hour,
             minute=datetime.min.minute,
@@ -61,9 +69,9 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return self.getDataByDate((start, end))
+        return (start, end)
 
-    def getXDayAgoData(self, x: int):
+    def getXDayAgoDateRange(self, x: int):
         start = datetime.now().replace(
             hour=datetime.min.hour,
             minute=datetime.min.minute,
@@ -77,9 +85,9 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return self.getDataByDate((start, end))
+        return (start, end)
 
-    def getThisWeekData(self):
+    def getThisWeekDateRange(self):
         start = start = datetime.now().replace(
             hour=datetime.min.hour,
             minute=datetime.min.minute,
@@ -94,9 +102,9 @@ class ReportController:
             microsecond=datetime.max.microsecond
         )
         end = end + timedelta(days=6)
-        return self.getDataByDate((start, end))
+        return (start, end)
 
-    def getXWeekAgoData(self, x: int):
+    def getXWeekAgoDateRange(self, x: int):
         start = start = datetime.now().replace(
             hour=datetime.min.hour,
             minute=datetime.min.minute,
@@ -112,9 +120,9 @@ class ReportController:
             microsecond=datetime.max.microsecond
         )
         end = end + timedelta(days=6)
-        return self.getDataByDate((start, end))
+        return (start, end)
 
-    def getThisMonthData(self):
+    def getThisMonthDateRange(self):
         start = datetime.now().replace(
             day=datetime.min.day,
             hour=datetime.min.hour,
@@ -129,9 +137,9 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return self.getDataByDate((start, end))
+        return (start, end)
 
-    def getXMonthAgoData(self, x: int):
+    def getXMonthAgoDateRange(self, x: int):
         start = datetime.now().replace(
             day=datetime.min.day,
             hour=datetime.min.hour,
@@ -153,9 +161,9 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return self.getDataByDate((start, end))
+        return (start, end)
 
-    def getThisYearData(self):
+    def getThisYearDateRange(self):
         start = datetime.now().replace(
             month=datetime.min.month,
             day=datetime.min.day,
@@ -172,9 +180,9 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return self.getDataByDate((start, end))
+        return (start, end)
 
-    def getXYearAgoData(self, x: int):
+    def getXYearAgoDateRange(self, x: int):
         start = datetime.now().replace(
             month=datetime.min.month,
             day=datetime.min.day,
@@ -192,88 +200,174 @@ class ReportController:
             second=datetime.max.second,
             microsecond=datetime.max.microsecond
         )
-        return self.getDataByDate((start, end))
+        return (start, end)
     
     def getDataForEachCategory(self, data: list):
         categories = [] #(qty, cat)
         for row in data:
-            found = False
-            catIndex = 0
-            for cat in categories:
-                catIndex += 1
-                if cat[1] == row[3]:
-                    found = True
-                    break
-            if found == False:
-                categories.append((row[3], row[1]))
-            else:
-                categories[catIndex][0] += row[1]
+            for item in row["items"]:
+                found = False
+                catIndex = 0
+                for cat in categories:
+                    if cat["cat"] == item["cat"]:
+                        found = True
+                        break
+                    catIndex += 1
+                if found == False:
+                    category = {
+                        "qty": item["qty"],
+                        "cat": item["cat"]
+                    }
+                    categories.append(category)
+                else:
+                    categories[catIndex]["qty"] += item["qty"]
         return categories
 
     def getDataForEachProduct(self, data: list):
-        products = [] #(qty, product)
+        items = [] #(qty, name)
         for row in data:
-            found = False
-            catIndex = 0
-            for cat in products:
-                catIndex += 1
-                if cat[1] == row[2]:
-                    found = True
-                    break
-            if found == False:
-                products.append((row[2], row[1]))
-            else:
-                products[catIndex][0] += row[1]
-        return products
+            for item1 in row["items"]:
+                found = False
+                itemIndex = 0
+                for item in items:
+                    if item["name"] == item1["name"]:
+                        found = True
+                        break
+                    itemIndex += 1
+                if found == False:
+                    itemData = {
+                        "qty": item1["qty"],
+                        "name": item1["name"]
+                    }
+                    items.append(itemData)
+                else:
+                    items[itemIndex]["qty"] += item1["qty"]
+        return items
 
     def getDataForEachDay(self, data: list, dateRange: tuple):
         todays = [] # (date, count, revenue)
-        dayCount = (dateRange[1] - dateRange[0]).days
+        dayCount = (dateRange[1] - dateRange[0]).days + 1
         for i in range(dayCount):
-            todays.append((dateRange[0] + timedelta(days=i)), 0, 0)
+            day = {
+                "date": (dateRange[0] + timedelta(days=i)),
+                "qty": 0,
+                "revenue": 0
+            }
+            todays.append(day)
         for row in data:
-            i = (row[2].date - dateRange[0].date).days
+            i = (row["date"] - dateRange[0]).days
             itemCount = 0
-            for item in row[0]:
-                itemCount += item[2]
-            todays[i][1] += itemCount
-            todays[i][2] += row[1]
+            for item in row["items"]:
+                itemCount += item["qty"]
+            todays[i]["qty"] += itemCount
+            todays[i]["revenue"] += row["totalPayment"]
         return todays
 
     def loadProductData(self):
         return self.repoProduct.getAllProducts()
     
-    def convertData(self, data):
-        newData = [] # (id, qty, name, cat)
-        product = self.loadProductData()
-        transactions = []
+    def convertData(self, data): # data = #[(productlist, totalpayment, date, memberID)]
+        newDatas = [] # (listproductNew[], totalpayment, date, memberID)
+        products = self.loadProductData()
         for transaction in data:
-            items = []
             isFirst = True
+            items = [] # (id, qty, name, cat)
             prev = transaction[0]
-            for item in transaction:
+            i = 0
+            for item in transaction[0]:
                 if prev == item and isFirst == False:
-                    continue
+                    items[i]["qty"] += 1
                 else:
-                    isFirst == False
-                    items.append((item, self.countProductQty(transaction, item), product[item-1][1], product[item-1][2]))
-            transactions.append(items)
-        return transactions
+                    name = None
+                    category = None
+                    for product in products:
+                        if product.productID == item:
+                            name = product.name
+                            category = product.category
+                            break
+                        
+                    if (not name) and (not category):
+                        print("Data produk dengan ID " + item + " tidak dapat ditemukan")
+                        return
+                    
+                    newItem = {
+                        "id": item,
+                        "qty": 1,
+                        "name": name,
+                        "cat": category
+                    }
+                    items.append(newItem)
+                    i += 1
+                    prev = item
+                    if isFirst:
+                        isFirst == False
+                        i = 0
+            currentMemberID = transaction[3] if len(transaction) > 3 else None
 
-        return newData
+            newData = {
+                "items": items,
+                "totalPayment": transaction[1],
+                "date": transaction[2],
+                "memberID": currentMemberID
+            }
+            newDatas.append(newData)
+        return newDatas
     
-    def countProductQty(self, list, ID):
-        qty = 0
-        for item in list:
-            if item[0] == ID:
-                qty += 1
-        return qty
+    # def countProductQty(self, list, ID):
+    #     qty = 0
+    #     for item in list:
+    #         if item[0] == ID:
+    #             qty += 1
+    #     return qty
 
     def summarizeReport(self, type):
-        report = self.generateReport(type)
-        report.data[0] = self.convertData(report.data)
-        categories = self.getDataForEachCategory(report.data[0])
-        products = self.getDataForEachProduct(report.data[0])
-        days = self.getDataForEachDay(report.data)
+        rawData = self.generateReport(type) #[(productlist, totalpayment, date)]
+        data = self.convertData(rawData)
+        # print(data)
+        categories = self.getDataForEachCategory(data)
+        products = self.getDataForEachProduct(data)
+        days = self.getDataForEachDay(data, self.getDateRangeByType(type))
+        for category in categories:
+            print(category)
+        for product in products:
+            print(product)
+        for day in days:
+            print(day)
         #self.view.displayReport
 
+
+    
+    def getTopSpenders(self, data: list, limit: int = 10):
+        """
+        Mengelompokkan transaksi berdasarkan Member, menjumlahkan total belanja,
+        dan mengembalikan Top N member.
+        """
+        member_stats = {} 
+
+        # 1. Agregasi / Grouping
+        for t in data:
+            mid = t.get("memberID")
+            if mid and mid != 0:
+                if mid not in member_stats:
+                    member_stats[mid] = 0
+                member_stats[mid] += t["totalPayment"]
+        
+        # 2. Sorting (Terbesar ke Terkecil)
+        # item[0] = ID, item[1] = Total
+        sorted_members = sorted(
+            member_stats.items(), 
+            key=lambda item: item[1], 
+            reverse=True
+        )[:limit]
+        
+        # 3. Formatting untuk View
+        result = []
+        for mid, total in sorted_members:
+            name = self.repoMember.getMemberByID(mid).name
+            result.append({
+                "name": name, 
+                "total": total,
+                "label": "Total Spend"
+            })
+            
+        return result
