@@ -176,21 +176,19 @@ class ReportView(QWidget):
         self.content_layout.setSpacing(25)
         self.content_layout.setContentsMargins(5, 5, 5, 5)
         
-        # --- LAYOUT CONFIGURATION (PERUBAHAN DI SINI) ---
-        # Kita ubah rasionya menjadi 2:2:2:1 (Sidebar dapat 1 bagian penuh)
-        # Atau agar lebih lebar lagi untuk sidebar: 2:2:2:1.5 
-        # Kita gunakan integer, jadi: 4:4:4:3 (Sidebar hampir selebar chart)
-        
+        # --- LAYOUT CONFIGURATION ---
         self.content_layout.setColumnStretch(0, 2) # Chart Kiri
         self.content_layout.setColumnStretch(1, 2) # Chart Tengah
         self.content_layout.setColumnStretch(2, 2) # Chart Kanan
         self.content_layout.setColumnStretch(3, 2) # Sidebar (LEBIH LEBAR SEKARANG)
 
         # --- ROW 1: KPI CARDS ---
-        self.card_revenue = KPICard("$", "Total Revenue", "Rp 0", "↗ 0%", bg_icon_color="#E9FBF3", text_icon_color="#05CD99")
-        self.card_trans = KPICard("🧾", "Total Transactions", "0", "↗ 0%", bg_icon_color="#F4F7FE", text_icon_color="#4318FF")
+        self.card_revenue = KPICard("$", "Total Revenue", "Rp 0", "", bg_icon_color="#E9FBF3", text_icon_color="#05CD99")
+        self.card_trans = KPICard("🧾", "Total Transactions", "0", "", bg_icon_color="#F4F7FE", text_icon_color="#4318FF")
         self.card_top = KPICard("🏆", "Top-Selling Product", "-", "0 units", bg_icon_color="#FFF9E0", text_icon_color="#FFB547")
-        self.card_member = KPICard("👥", "New Members", "0", "↗ 0%", bg_icon_color="#F3EFFF", text_icon_color="#A16EFF")
+        
+        # UBAH KARTU INI: New Members -> Total Members
+        self.card_member = KPICard("👥", "Total Members", "0", "", bg_icon_color="#F3EFFF", text_icon_color="#A16EFF")
 
         self.content_layout.addWidget(self.card_revenue, 0, 0)
         self.content_layout.addWidget(self.card_trans, 0, 1)
@@ -290,7 +288,10 @@ class ReportView(QWidget):
             processed_data = self.controller.convertData(raw_data)
             if processed_data is None: processed_data = []
 
-            categories_data = self.controller.getDataForEachCategory(processed_data)
+            # --- FILTER UNCATEGORIZED UNTUK CHART ---
+            raw_categories = self.controller.getDataForEachCategory(processed_data)
+            categories_data = [c for c in raw_categories if c['cat'] != "Uncategorized"]
+
             products_data = self.controller.getDataForEachProduct(processed_data)
             
             date_range = self.controller.getDateRangeByType(period_type)
@@ -300,10 +301,14 @@ class ReportView(QWidget):
             total_qty = sum([d['qty'] for d in days_data])
             total_trans = len(processed_data)
             
+            # --- FILTER UNKNOWN PRODUCT DI SINI UNTUK KARTU TOP SELLING ---
+            # Kita filter agar produk "Unknown" tidak dianggap sebagai top selling product
+            valid_products = [p for p in products_data if "Unknown Product" not in p['name']]
+            
             top_product_name = "-"
             top_product_qty = 0
-            if products_data:
-                sorted_prods = sorted(products_data, key=lambda x: x['qty'], reverse=True)
+            if valid_products:
+                sorted_prods = sorted(valid_products, key=lambda x: x['qty'], reverse=True)
                 top_product_name = sorted_prods[0]['name']
                 top_product_qty = sorted_prods[0]['qty']
 
@@ -311,6 +316,11 @@ class ReportView(QWidget):
             self.card_trans.value_lbl.setText(f"{total_trans}")
             self.card_top.value_lbl.setText(f"{top_product_name}")
             self.card_top.perc_lbl.setText(f"{top_product_qty} units sold")
+
+            # --- UPDATE TOTAL MEMBER ---
+            total_members = self.controller.getTotalMembers()
+            self.card_member.value_lbl.setText(f"{total_members}")
+            self.card_member.perc_lbl.setText("") # Kosongkan persentase untuk total member
 
             # Charts Update
             self.ax_trend.clear()
@@ -341,7 +351,7 @@ class ReportView(QWidget):
             self.ax_prod.tick_params(axis='y', colors='#888', labelsize=9, length=0)
             self.canvas_prod.draw()
 
-            # Lists
+            # Lists (Kirim Data yang belum difilter ke fungsi list, nanti difilter di sana)
             self.updateBestSellerList(products_data)
             
             # --- UPDATE TOP SPENDERS LIMIT 10 ---
@@ -359,7 +369,12 @@ class ReportView(QWidget):
         for i in reversed(range(layout.count())): 
             layout.itemAt(i).widget().setParent(None)
 
-        sorted_prods = sorted(products_data, key=lambda x: x['qty'], reverse=True)[:5]
+        # --- MODIFIKASI: FILTER UNKNOWN PRODUCT ---
+        # Hanya ambil produk yang namanya TIDAK mengandung "Unknown Product"
+        valid_products = [p for p in products_data if "Unknown Product" not in p['name']]
+        
+        # Sort hanya produk yang valid
+        sorted_prods = sorted(valid_products, key=lambda x: x['qty'], reverse=True)[:5]
 
         for idx, prod in enumerate(sorted_prods):
             item_widget = QWidget()

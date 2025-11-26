@@ -287,8 +287,8 @@ class ReportController:
                             break
                         
                     if (not name) and (not category):
-                        print("Data produk dengan ID " + item + " tidak dapat ditemukan")
-                        return
+                        name = f"Unknown Product ({item})"
+                        category = "Uncategorized"
                     
                     newItem = {
                         "id": item,
@@ -300,7 +300,7 @@ class ReportController:
                     i += 1
                     prev = item
                     if isFirst:
-                        isFirst == False
+                        isFirst = False
                         i = 0
             currentMemberID = transaction[3] if len(transaction) > 3 else None
 
@@ -312,18 +312,10 @@ class ReportController:
             }
             newDatas.append(newData)
         return newDatas
-    
-    # def countProductQty(self, list, ID):
-    #     qty = 0
-    #     for item in list:
-    #         if item[0] == ID:
-    #             qty += 1
-    #     return qty
 
     def summarizeReport(self, type):
         rawData = self.generateReport(type) #[(productlist, totalpayment, date)]
         data = self.convertData(rawData)
-        # print(data)
         categories = self.getDataForEachCategory(data)
         products = self.getDataForEachProduct(data)
         days = self.getDataForEachDay(data, self.getDateRangeByType(type))
@@ -333,9 +325,6 @@ class ReportController:
             print(product)
         for day in days:
             print(day)
-        #self.view.displayReport
-
-
     
     def getTopSpenders(self, data: list, limit: int = 10):
         """
@@ -353,7 +342,6 @@ class ReportController:
                 member_stats[mid] += t["totalPayment"]
         
         # 2. Sorting (Terbesar ke Terkecil)
-        # item[0] = ID, item[1] = Total
         sorted_members = sorted(
             member_stats.items(), 
             key=lambda item: item[1], 
@@ -363,7 +351,10 @@ class ReportController:
         # 3. Formatting untuk View
         result = []
         for mid, total in sorted_members:
-            name = self.repoMember.getMemberByID(mid).name
+            # Mengambil nama member, pastikan repoMember tersedia
+            member = self.repoMember.getMemberByID(mid)
+            name = member.name if member else f"Unknown ({mid})"
+            
             result.append({
                 "name": name, 
                 "total": total,
@@ -371,3 +362,11 @@ class ReportController:
             })
             
         return result
+
+    # --- FITUR BARU: TOTAL MEMBERS ---
+    def getTotalMembers(self):
+        """
+        Mengembalikan total jumlah member yang terdaftar di database.
+        """
+        members = self.repoMember.getAllMembers()
+        return len(members)
