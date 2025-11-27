@@ -34,8 +34,8 @@ def generateStrukHtml(transaction, product_repo, member_name, order_items):
             
             # KASUS 1: DISCOUNT (Potong Harga Satuan)
             if active_promo.promoType == "DISCOUNT" and active_promo.targetProductID == pid:
-                discounted_price = active_promo.applyPromo(base_price)
-                final_line_total = discounted_price * qty
+                # discounted_price = active_promo.applyPromo(base_price)
+                # final_line_total = discounted_price * qty
                 note = f"<br><small>(Disc {active_promo.discountValue:.0f}%)</small>"
             
             # KASUS 2: BUY X GET Y (Potong Qty Bayar)
