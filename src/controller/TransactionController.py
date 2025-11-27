@@ -253,7 +253,17 @@ class TransactionController:
         
             if item["qty"] > item["paidQty"] + item["freeQty"]:
                 item["paidQty"] += delta
-          
+
+            if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid() and item["name"] != self.getFreeName:
+                self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
+                self.getFreeQty = promo.applyPromo(item["paidQty"])
+                if item["name"] != self.getFreeName:
+                    for item2 in self.orderItems:
+                        if item2["name"] == self.getFreeName:
+                            item2["freeQty"] = self.getFreeQty
+                            item2["paidQty"] = max(item2["qty"] - item2["freeQty"], 0)
+                            break
+
 
         if delta < 0:
             if item["qty"] < item["paidQty"] + item["freeQty"]:
@@ -364,7 +374,7 @@ class TransactionController:
 
         latestTransaction = self.transactionRepo.getAll()[-1]
         memberName = "-" if not self.currentMember else self.currentMember.name
-        printTransaction(latestTransaction, self.productRepo, memberName)
+        printTransaction(latestTransaction, self.productRepo, memberName, self.orderItems)
         
         QMessageBox.information(self.view, "Sukses", "Transaksi Berhasil & Stok Terupdate!")
 

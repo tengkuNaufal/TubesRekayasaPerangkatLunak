@@ -2,7 +2,7 @@ import webbrowser
 import os
 from src.model.PromoModel import PromoRepository  # [BARU] Import Promo Repo
 
-def generateStrukHtml(transaction, product_repo, member_name):
+def generateStrukHtml(transaction, product_repo, member_name, order_items):
     """
     transaction: object Transaction
     product_repo: instance ProductRepository
@@ -14,28 +14,15 @@ def generateStrukHtml(transaction, product_repo, member_name):
     if transaction.promoID:
         active_promo = promo_repo.getPromoByID(transaction.promoID)
 
-    items = {}
-
-    # 1. Grouping Item berdasarkan ID
-    for pid in transaction.listProduct:
-        if pid not in items:
-            product = product_repo.getProductByID(pid)
-            items[pid] = {
-                "id": pid, # Simpan ID untuk cek promo
-                "name": product.name,
-                "price": product.price, # Harga dasar
-                "qty": 1
-            }
-        else:
-            items[pid]["qty"] += 1
 
     # 2. Generate Baris HTML dengan Logika Promo
     rows = ""
     subtotal = 0
     
-    for item in items.values():
-        pid = item["id"]
+    for item in order_items:
+        pid = product_repo.getProductByName(item["name"]).productID
         base_price = item["price"]
+        paid_qty = item["paidQty"]
         qty = item["qty"]
         
         # Default: Harga Normal
@@ -52,9 +39,9 @@ def generateStrukHtml(transaction, product_repo, member_name):
                 note = f"<br><small>(Disc {active_promo.discountValue:.0f}%)</small>"
             
             # KASUS 2: BUY X GET Y (Potong Qty Bayar)
-            elif active_promo.promoType == "buyXGetY" and active_promo.buyProductID == pid:
+            elif active_promo.promoType == "buyXGetY" and (active_promo.freeProductID == pid or active_promo.buyProductID ==pid):
                 # Hitung barang gratis
-                paid_qty = item["qty"]
+                paid_qty = item["paidQty"]
                 free_qty = active_promo.applyPromo(paid_qty) 
                 final_line_total = base_price * paid_qty
                 
@@ -132,8 +119,8 @@ def generateStrukHtml(transaction, product_repo, member_name):
     """
     return html_content
 
-def printTransaction(transaction, product_repo, member_name):
-    html = generateStrukHtml(transaction, product_repo, member_name)
+def printTransaction(transaction, product_repo, member_name, order_items):
+    html = generateStrukHtml(transaction, product_repo, member_name, order_items)
     # Simpan di folder temp atau current
     filename = f"struk_{transaction.transactionID}.html"
     abs_path = os.path.abspath(filename)
