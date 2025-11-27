@@ -214,6 +214,8 @@ class TransactionController:
         
     def changeQty(self, item, delta):
         newQty = item["qty"] + delta
+        if item["name"] == self.getFreeName:
+            item["freeQty"] = self.getFreeQty
         maxStock = item["maxStock"]
 
         if newQty < 1: return 
@@ -237,9 +239,10 @@ class TransactionController:
         item["qty"] = newQty
         
         promo = item["promo"]
-        if promo and promo.promoType == "buyXGetY" and promo.isValid():
-            self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
-            self.getFreeQty = promo.applyPromo(item["qty"])
+        promoItemID = self.productRepo.getProductByName(item["name"]).productID
+        if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid():
+            self.getFreeName = item["name"]
+            self.getFreeQty = promo.applyPromo(item["qty"] - item["freeQty"])
             if item["name"] != self.getFreeName:
                 for item2 in self.orderItems:
                     if item2["name"] == self.getFreeName:
@@ -409,17 +412,19 @@ class TransactionController:
         if not self.activeTransactionPromo: return
         if not self.activeTransactionPromo: return
         if self.activeTransactionPromo.targetProductID:
-            currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
+            currentPromoItem = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
         elif self.activeTransactionPromo.buyProductID:
-            currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.buyProductID).name
+            currentPromoItem = self.productRepo.getProductByID(self.activeTransactionPromo.buyProductID).name
         else:
             return
         
         for item in self.orderItems:
-            if item["name"] == currentPromo:
+            if item["name"] == currentPromoItem:
                 return
             
         self.activeTransactionPromo = None
+        self.getFreeName = None
+        self.getFreeQty = 0
         for item in self.orderItems:
             activePromo = self.getApplicablePromo(self.productRepo.getProductByName(item["name"]).productID)
             if activePromo and activePromo.isValid():
@@ -427,9 +432,14 @@ class TransactionController:
                 if activePromo.promoType == "DISCOUNT":
                     item["price"] = activePromo.applyPromo(item["price"])
                 elif activePromo.promoType == "buyXGetY":
-                    self.getFreeQty = activePromo.applyPromo(item["qty"])
                     self.getFreeName = self.productRepo.getProductByID(activePromo.freeProductID).name
+                    self.getFreeQty = activePromo.applyPromo(item["qty"]-item["freeQty"])
                     if item["name"] == self.getFreeName:
+                        prevQty = self.getFreeQty
+                        self.getFreeQty = activePromo.applyPromo(item["qty"]-item["freeQty"])
+                        while prevQty != self.getFreeQty:
+                            prevQty = self.getFreeQty
+                            self.getFreeQty = activePromo.applyPromo(item["qty"]-item["freeQty"])
                         item["freeQty"] = self.getFreeQty
                 return
 
