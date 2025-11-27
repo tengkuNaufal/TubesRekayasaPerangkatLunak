@@ -217,3 +217,58 @@ Tambahan dokumentasi untuk memudahkan developer baru:
 * Export laporan (Excel / PDF)
 * UI modern berbasis PyQt5
 
+# 7. Daftar Modul
+
+Bagian ini berisi daftar lengkap modul yang telah diimplementasikan dalam aplikasi.
+Setiap folder merepresentasikan bagian dari arsitektur MVC:
+- controller → logic / penghubung antara model & view
+- model → struktur data dan akses database
+- view → antarmuka PyQt5 yang berinteraksi dengan pengguna
+
+## 7.1. Folder: /src/controller/
+1. EmployeeController.py
+2. InventoryController.py
+3. LoginController.py
+4. MemberController.py
+5. ProductController.py
+6. PromoController.py
+7. ReceiptController.py
+8. ReportController.py
+9. TransactionController.py
+
+## 7.2. Folder: /src/model/
+1. Database.py
+2. MemberModel.py
+3. ProductModel.py
+4. PromoModel.py
+5. ReceiptModel.py
+6. ReportModel.py
+7. TransactionModel.py
+8. UserModel.py
+
+## 7.3. Folder: /src/view/
+1. FormEmployee.py
+2. FormLogin.py
+3. InventoryView.py
+4. ManagerDashboard.py
+5. MemberView.py
+6. ProductView.py
+7. PromoView.py
+8. ReportView.py
+9. TransactionView.py
+
+
+# 8. Mapping/Pembagian Modul
+
+Bagian ini menjelaskan hubungan antara setiap Use Case dan modul yang digunakan.
+
+Use Case                | Modul Controller                               | Modul Model                                                             | Modul View
+----------------------- | ----------------------------------------------- | ------------------------------------------------------------------------ | -----------------------
+UC01 – Login            | LoginController                                 | UserModel                                                                | FormLogin
+UC02 – Transaksi        | TransactionController, PaymentController        | ProductModel, MemberModel, PromoModel, TransactionModel, ReceiptModel    | TransactionView
+UC03 – Member           | MemberController                                | MemberModel                                                              | MemberView
+UC04 – Promosi          | PromoController                                 | PromoModel                                                               | PromoView
+UC05 – Stok             | InventoryController                             | ProductModel                                                             | InventoryView
+UC06 – Pegawai          | EmployeeController                              | UserModel (pegawai)                                                      | FormEmployee
+UC07 – Produk           | ProductController                               | ProductModel                                                             | ProductView
+UC08 – Dashboard        | ReportController                                | ReportModel                                                              | ManagerDashboard
