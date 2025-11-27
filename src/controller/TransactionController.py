@@ -252,7 +252,16 @@ class TransactionController:
         
             if item["qty"] > item["paidQty"] + item["freeQty"]:
                 item["paidQty"] += delta
-          
+
+            if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid() and item["name"] != self.getFreeName:
+                self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
+                self.getFreeQty = promo.applyPromo(item["paidQty"])
+                if item["name"] != self.getFreeName:
+                    for item2 in self.orderItems:
+                        if item2["name"] == self.getFreeName:
+                            item2["freeQty"] = self.getFreeQty
+                            break
+
 
         if delta < 0:
             if item["qty"] < item["paidQty"] + item["freeQty"]:
