@@ -3,11 +3,11 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QTableWidget, QTableWidgetItem, 
                              QHeaderView, QDialog, QFormLayout, QLineEdit, 
                              QComboBox, QDateEdit, QCheckBox, QStackedWidget, 
-                             QFrame, QAbstractItemView, QGraphicsDropShadowEffect)
+                             QFrame, QAbstractItemView, QCompleter)
 from PyQt5.QtCore import Qt, QDate, QSize
-from PyQt5.QtGui import QColor, QFont, QIcon, QPixmap, QCursor
+from PyQt5.QtGui import QColor, QFont, QIcon, QCursor
 
-# --- KONFIGURASI WARNA (Disesuaikan dengan FormEmployee) ---
+# --- KONFIGURASI WARNA ---
 COLORS = {
     "primary": "#0f5132",       
     "primary_hover": "#0a3622",
@@ -157,13 +157,13 @@ class PromoView(QWidget):
         return None
 
 # ============================================================
-# POPUP FORM (Styling adapted)
+# POPUP FORM (Updated UI & Searchable Dropdown)
 # ============================================================
 class PromoForm(QDialog):
     def __init__(self, parent=None, title="Form Promo"):
         super().__init__(parent)
         self.setWindowTitle(title)
-        self.resize(500, 650)
+        self.resize(550, 700) 
         self.setStyleSheet(f"background-color: white; font-family: 'Segoe UI', sans-serif;")
         self.setup_form()
 
@@ -172,69 +172,110 @@ class PromoForm(QDialog):
         layout.setContentsMargins(30, 30, 30, 30); layout.setSpacing(15)
 
         lbl = QLabel(self.windowTitle())
-        lbl.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {COLORS['primary']};")
+        lbl.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {COLORS['primary']}; margin-bottom: 10px;")
         layout.addWidget(lbl)
 
         form = QFormLayout()
         form.setVerticalSpacing(15); form.setHorizontalSpacing(20)
 
-        style_input = f"border: 1px solid {COLORS['border']}; border-radius: 5px; padding: 8px; background-color: #fafafa;"
+        # Style input standar
+        style_input = f"""
+            QLineEdit, QComboBox, QDateEdit {{
+                border: 1px solid {COLORS['border']}; 
+                border-radius: 5px; 
+                padding: 8px; 
+                background-color: #fafafa;
+            }}
+            QLineEdit:focus, QComboBox:focus, QDateEdit:focus {{
+                border: 1px solid {COLORS['primary']};
+                background-color: #ffffff;
+            }}
+        """
+        self.setStyleSheet(style_input)
 
         self.inp_id = QLineEdit(); self.inp_id.setPlaceholderText("(Auto)"); self.inp_id.setReadOnly(True)
-        self.inp_id.setStyleSheet("background-color: #f0f0f0; color: #aaa; border: 1px solid #ccc; padding: 8px; border-radius: 5px;")
+        self.inp_id.setStyleSheet("background-color: #f0f0f0; color: #aaa; border: 1px solid #ccc;")
         form.addRow("ID Promo", self.inp_id)
 
         self.inp_name = QLineEdit(); self.inp_name.setPlaceholderText("Nama promo...")
-        self.inp_name.setStyleSheet(style_input)
         form.addRow("Nama", self.inp_name)
 
         self.inp_type = QComboBox(); self.inp_type.addItems(["- Pilih -", "DISCOUNT", "buyXGetY"])
-        self.inp_type.setStyleSheet(style_input)
         form.addRow("Tipe", self.inp_type)
 
         d_lay = QHBoxLayout()
         self.inp_start = QDateEdit(); self.inp_start.setDisplayFormat("yyyy-MM-dd"); self.inp_start.setDate(QDate.currentDate()); self.inp_start.setCalendarPopup(True)
-        self.inp_start.setStyleSheet(style_input)
         self.inp_end = QDateEdit(); self.inp_end.setDisplayFormat("yyyy-MM-dd"); self.inp_end.setDate(QDate.currentDate().addDays(30)); self.inp_end.setCalendarPopup(True)
-        self.inp_end.setStyleSheet(style_input)
         d_lay.addWidget(self.inp_start); d_lay.addWidget(QLabel("-")); d_lay.addWidget(self.inp_end)
         form.addRow("Periode", d_lay)
 
         self.chk_active = QCheckBox("Aktif"); self.chk_active.setChecked(True)
-        self.chk_active.setStyleSheet(f"QCheckBox::indicator:checked {{ background-color: {COLORS['primary']}; border-color: {COLORS['primary']}; }}")
+        self.chk_active.setStyleSheet(f"QCheckBox {{ color: {COLORS['text_dark']}; font-weight: bold; }}")
         form.addRow("", self.chk_active)
 
         layout.addLayout(form)
 
+        # --- DYNAMIC AREA (FIX TRIPLE LAYER) ---
+        # Menggunakan Frame dengan style flat dan border tipis
         self.dyn_frame = QFrame()
-        self.dyn_frame.setStyleSheet(f"background-color: {COLORS['bg_app']}; border-radius: 8px; padding: 10px; border: 1px solid #e0e0e0;")
+        self.dyn_frame.setStyleSheet("""
+            QFrame {
+                background-color: #f8f9fa; 
+                border-radius: 8px; 
+                border: 1px solid #dee2e6; 
+            }
+        """)
+        
         d_l = QVBoxLayout(self.dyn_frame)
-        self.stack = QStackedWidget(); d_l.addWidget(self.stack); layout.addWidget(self.dyn_frame)
+        d_l.setContentsMargins(20, 20, 20, 20)
+        self.stack = QStackedWidget()
+        d_l.addWidget(self.stack)
+        layout.addWidget(self.dyn_frame)
 
-        self.stack.addWidget(QWidget())
+        # --- HELPER: Searchable ComboBox ---
+        def create_searchable_combo():
+            cb = QComboBox()
+            cb.setEditable(True) 
+            cb.setInsertPolicy(QComboBox.NoInsert)
+            cb.completer().setCompletionMode(QCompleter.PopupCompletion)
+            cb.completer().setFilterMode(Qt.MatchContains)
+            return cb
+
+        self.stack.addWidget(QWidget()) # Halaman kosong (index 0)
         
         # --- Page 1: Discount ---
-        p1 = QWidget(); f1 = QFormLayout(p1)
-        self.inp_disc_type = QComboBox(); self.inp_disc_type.addItems(["PERCENT", "FIXED"]); self.inp_disc_type.setStyleSheet(style_input)
-        self.inp_disc_val = QLineEdit(); self.inp_disc_val.setStyleSheet(style_input)
-        self.inp_target_pid = QLineEdit(); self.inp_target_pid.setPlaceholderText("0 (Semua)"); self.inp_target_pid.setStyleSheet(style_input)
+        p1 = QWidget(); f1 = QFormLayout(p1); f1.setContentsMargins(0,0,0,0)
+        self.inp_disc_type = QComboBox(); self.inp_disc_type.addItems(["PERCENT", "FIXED"])
+        self.inp_disc_val = QLineEdit(); self.inp_disc_val.setPlaceholderText("Nominal")
+        
+        # Ganti QLineEdit dengan Searchable Combo
+        self.inp_target_pid = create_searchable_combo()
+        self.inp_target_pid.setPlaceholderText("Ketik nama produk...")
         
         f1.addRow("Jenis", self.inp_disc_type)
         f1.addRow("Nilai", self.inp_disc_val)
-        f1.addRow("Target ID", self.inp_target_pid)
+        f1.addRow("Target Produk", self.inp_target_pid)
         self.stack.addWidget(p1)
 
-        # --- Page 2: BOGO ---
-        p2 = QWidget(); f2 = QFormLayout(p2)
-        self.inp_buy_qty = QLineEdit(); self.inp_buy_qty.setStyleSheet(style_input)
-        self.inp_buy_pid = QLineEdit(); self.inp_buy_pid.setStyleSheet(style_input)
-        self.inp_free_qty = QLineEdit(); self.inp_free_qty.setStyleSheet(style_input)
-        self.inp_free_pid = QLineEdit(); self.inp_free_pid.setStyleSheet(style_input)
+        # --- Page 2: BOGO (Buy X Get Y) ---
+        p2 = QWidget(); f2 = QFormLayout(p2); f2.setContentsMargins(0,0,0,0)
         
+        self.inp_buy_qty = QLineEdit(); self.inp_buy_qty.setPlaceholderText("Jml")
+        self.inp_buy_pid = create_searchable_combo(); self.inp_buy_pid.setPlaceholderText("Cari produk beli...")
+        
+        self.inp_free_qty = QLineEdit(); self.inp_free_qty.setPlaceholderText("Jml")
+        self.inp_free_pid = create_searchable_combo(); self.inp_free_pid.setPlaceholderText("Cari produk gratis...")
+        
+        # Separator visual
+        sep = QFrame(); sep.setFrameShape(QFrame.HLine); sep.setStyleSheet("background-color: #ddd; margin: 10px 0;")
+
+        f2.addRow(QLabel("<b>Syarat Pembelian:</b>"))
         f2.addRow("Beli Qty", self.inp_buy_qty)
-        f2.addRow("Prod ID (Beli)", self.inp_buy_pid)
+        f2.addRow("Produk Beli", self.inp_buy_pid)
+        f2.addRow(sep)
+        f2.addRow(QLabel("<b>Hadiah:</b>"))
         f2.addRow("Gratis Qty", self.inp_free_qty)
-        f2.addRow("Prod ID (Gratis)", self.inp_free_pid)
+        f2.addRow("Produk Gratis", self.inp_free_pid)
         self.stack.addWidget(p2)
 
         layout.addStretch()
@@ -256,6 +297,39 @@ class PromoForm(QDialog):
         elif t == "buyXGetY": self.stack.setCurrentIndex(2)
         else: self.stack.setCurrentIndex(0)
 
+    # --- FUNGSI BARU: Inject Data Produk ke Dropdown ---
+    def set_product_choices(self, products):
+        """
+        products: List of Product Objects (dari ProductModel)
+        """
+        # Bersihkan item lama
+        self.inp_target_pid.clear()
+        self.inp_buy_pid.clear()
+        self.inp_free_pid.clear()
+
+        # Opsi Default
+        default_item = "Semua Produk / Tidak dipilih"
+        self.inp_target_pid.addItem(default_item, 0)
+        self.inp_buy_pid.addItem(default_item, 0)
+        self.inp_free_pid.addItem(default_item, 0)
+
+        for p in products:
+            # Teks: Nama + ID (Agar user tetap bisa melihat ID-nya)
+            display_text = f"{p.name} (ID: {p.productID})"
+            
+            # Param 1: Teks Tampil
+            # Param 2: UserData (ID Asli untuk disimpan ke DB)
+            self.inp_target_pid.addItem(display_text, p.productID)
+            self.inp_buy_pid.addItem(display_text, p.productID)
+            self.inp_free_pid.addItem(display_text, p.productID)
+
+    def set_combo_selection(self, combo, pid):
+        """Helper untuk auto-select item dropdown berdasarkan ID"""
+        if pid is None: return
+        idx = combo.findData(pid) # Cari index berdasarkan UserData (ID)
+        if idx >= 0:
+            combo.setCurrentIndex(idx)
+
     def get_data(self):
         d = {
             "id": self.inp_id.text(), "name": self.inp_name.text(), "type": self.inp_type.currentText(),
@@ -263,19 +337,24 @@ class PromoForm(QDialog):
             "active": 1 if self.chk_active.isChecked() else 0,
             "disc_type": None, "disc_val": 0, "target_pid": 0, "buy_qty": 0, "free_qty": 0, "buy_pid": 0, "free_pid": 0
         }
+        
+        # Helper: Ambil ID dari UserData Dropdown
+        def get_id(combo):
+            val = combo.currentData()
+            return int(val) if val is not None else 0
+
         if d["type"] == "DISCOUNT":
             d["disc_type"] = self.inp_disc_type.currentText()
             try: d["disc_val"] = float(self.inp_disc_val.text())
             except: pass
-            try: d["target_pid"] = int(self.inp_target_pid.text())
-            except: pass
+            d["target_pid"] = get_id(self.inp_target_pid)
+            
         elif d["type"] == "buyXGetY":
             try: d["buy_qty"] = int(self.inp_buy_qty.text())
             except: pass
             try: d["free_qty"] = int(self.inp_free_qty.text())
             except: pass
-            try: d["buy_pid"] = int(self.inp_buy_pid.text())
-            except: pass
-            try: d["free_pid"] = int(self.inp_free_pid.text())
-            except: pass
+            d["buy_pid"] = get_id(self.inp_buy_pid)
+            d["free_pid"] = get_id(self.inp_free_pid)
+            
         return d

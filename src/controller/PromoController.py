@@ -1,12 +1,15 @@
 from PyQt5.QtWidgets import QMessageBox
 from PyQt5.QtCore import QDate
 from src.model.PromoModel import PromoRepository, DiscountPromo, BuyXGetYPromo
+# IMPORT TAMBAHAN:
+from src.model.ProductModel import ProductRepository 
 from src.view.PromoView import PromoForm
 
 class PromoController:
     def __init__(self, view):
         self.view = view
         self.repo = PromoRepository()
+        self.prod_repo = ProductRepository() # Inisialisasi Repo Produk
 
         # Signal Connection
         self.view.btn_add.clicked.connect(self.open_add_form)
@@ -21,7 +24,7 @@ class PromoController:
         table_rows = []
         for p in promos:
             status = "Aktif" if p.isActive else "Non-Aktif"
-            periode = f"{p.startDate}\ns/d {p.endDate}" # Newline biar rapi di tabel
+            periode = f"{p.startDate}\ns/d {p.endDate}"
             
             detail = "-"
             if p.promoType == "DISCOUNT":
@@ -36,6 +39,11 @@ class PromoController:
 
     def open_add_form(self):
         form = PromoForm()
+        
+        # LOAD DATA PRODUK DARI DATABASE DAN KIRIM KE FORM
+        products = self.prod_repo.getAllProducts()
+        form.set_product_choices(products)
+        
         if form.exec_():
             self.save_promo(form.get_data())
 
@@ -76,11 +84,15 @@ class PromoController:
 
         form = PromoForm(title="Edit Promo")
         
+        # LOAD DATA PRODUK JUGA SAAT EDIT
+        products = self.prod_repo.getAllProducts()
+        form.set_product_choices(products)
+
         # Populate Data
         form.inp_id.setText(str(p.promoID))
         form.inp_name.setText(p.name)
         form.inp_type.setCurrentText(p.promoType)
-        form.inp_type.setEnabled(False) # Lock type
+        form.inp_type.setEnabled(False) 
         
         qstart = QDate.fromString(p.startDate, "yyyy-MM-dd")
         qend = QDate.fromString(p.endDate, "yyyy-MM-dd")
@@ -88,23 +100,24 @@ class PromoController:
         form.inp_end.setDate(qend)
         form.chk_active.setChecked(bool(p.isActive))
         
-        form.on_type_change(p.promoType) # Trigger UI change
+        form.on_type_change(p.promoType)
         
+        # Populate Detail & Set Dropdown (PAKAI helper set_combo_selection)
         if p.promoType == "DISCOUNT":
             form.inp_disc_type.setCurrentText(p.discountType)
             form.inp_disc_val.setText(str(p.discountValue))
-            form.inp_target_pid.setText(str(p.targetProductID or 0))
+            form.set_combo_selection(form.inp_target_pid, p.targetProductID)
+
         elif p.promoType == "buyXGetY":
             form.inp_buy_qty.setText(str(p.buyQty))
             form.inp_free_qty.setText(str(p.freeQty))
-            form.inp_buy_pid.setText(str(p.buyProductID or 0))
-            form.inp_free_pid.setText(str(p.freeProductID or 0))
+            form.set_combo_selection(form.inp_buy_pid, p.buyProductID)
+            form.set_combo_selection(form.inp_free_pid, p.freeProductID)
 
         if form.exec_():
             self.update_promo(pid, form.get_data())
 
     def update_promo(self, pid, data):
-        # Logic update mapping sama seperti sebelumnya
         update_data = {
             "name": data['name'], "startDate": data['start'], 
             "endDate": data['end'], "isActive": data['active']
