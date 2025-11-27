@@ -282,7 +282,6 @@ class TransactionController:
         item["card"]["frame"].deleteLater()
         if item in self.orderItems: self.orderItems.remove(item)
         self.updateTransactionPromo()
-        self.updateTotals()
 
     def resetOrder(self):
         for item in self.orderItems:
@@ -461,14 +460,20 @@ class TransactionController:
                     self.getFreeQty = activePromo.applyPromo(item["paidQty"])
                     if item["name"] == self.getFreeName:
                         item["freeQty"] = self.getFreeQty
+                    iCount = item["qty"]
+                    item["qty"] = 0
+                    item["paidQty"] = 0
+                    item["freeQty"] = 0
+                    for i in range(iCount):
+                        self.changeQty(item, 1)
                     else:
                         for item2 in self.orderItems:
                             if item2["name"] == self.getFreeName:
                                 item2["freeQty"] = self.getFreeQty
                                 item2["paidQty"] -= item2["freeQty"]
                                 break
-
-                return
+                break
+        self.updateTotals()
 
     def getDataForReport(self, start: datetime, end: datetime):
         return self.transactionRepo.getByDateRange(start, end)
