@@ -193,8 +193,9 @@ class TransactionController:
             "name": name,
             "price": finalPrice,
             "qty": 0,
-            "promo": productPromo,
+            "paidQty": 0,
             "freeQty": freeQty,
+            "promo": productPromo,
             "card": None,
             "maxStock": currentStock # Simpan max stock di item data
         }
@@ -222,7 +223,7 @@ class TransactionController:
         # Validasi Stok saat klik Plus
         if delta > 0:
             if newQty > maxStock:
-                QMessageBox.warning(self.view, "Stok Penuh", "Jumlah melebihi stok yang tersedia!")
+                QMessageBox.warning(self.view, "Stok Kurang", "Jumlah melebihi stok yang tersedia!")
                 item["card"]["btnPlus"].setEnabled(False)
                 return
             elif newQty == maxStock:
@@ -236,17 +237,54 @@ class TransactionController:
                  item["card"]["btnPlus"].setEnabled(True)
 
         item["qty"] = newQty
+        if delta > 0:
+            promo = item["promo"]
+            promoItemID = self.productRepo.getProductByName(item["name"]).productID
+            if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid():
+                self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
+                self.getFreeQty = promo.applyPromo(item["paidQty"])
+                if item["name"] != self.getFreeName:
+                    for item2 in self.orderItems:
+                        if item2["name"] == self.getFreeName:
+                            item2["freeQty"] = self.getFreeQty
+                            break
+                else:
+                    item["freeQty"] = self.getFreeQty
         
-        promo = item["promo"]
-        if promo and promo.promoType == "buyXGetY" and promo.isValid():
-            self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
-            self.getFreeQty = promo.applyPromo(item["qty"])
-            if item["name"] != self.getFreeName:
-                for item2 in self.orderItems:
-                    if item2["name"] == self.getFreeName:
-                        item2["freeQty"] = self.getFreeQty
-                        break
-             
+            if item["qty"] > item["paidQty"] + item["freeQty"]:
+                item["paidQty"] += delta
+
+            if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid() and item["name"] != self.getFreeName:
+                self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
+                self.getFreeQty = promo.applyPromo(item["paidQty"])
+                if item["name"] != self.getFreeName:
+                    for item2 in self.orderItems:
+                        if item2["name"] == self.getFreeName:
+                            item2["freeQty"] = self.getFreeQty
+                            item2["paidQty"] = max(item2["qty"] - item2["freeQty"], 0)
+                            break
+
+
+        if delta < 0:
+            if item["qty"] < item["paidQty"] + item["freeQty"]:
+                item["paidQty"] += delta
+
+            promo = item["promo"]
+            promoItemID = self.productRepo.getProductByName(item["name"]).productID
+            if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid():
+                self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
+                self.getFreeQty = promo.applyPromo(item["paidQty"])
+                if item["name"] != self.getFreeName:
+                    for item2 in self.orderItems:
+                        if item2["name"] == self.getFreeName:
+                            item2["freeQty"] = self.getFreeQty
+                            break
+                else:
+                    item["freeQty"] = self.getFreeQty
+
+            if item["qty"] > item["paidQty"] + item["freeQty"]:
+                item["paidQty"] -= delta
+
         item["card"]["qtyLabel"].setText(str(newQty))
         self.updateTotals()
 
@@ -255,7 +293,6 @@ class TransactionController:
         item["card"]["frame"].deleteLater()
         if item in self.orderItems: self.orderItems.remove(item)
         self.updateTransactionPromo()
-        self.updateTotals()
 
     def resetOrder(self):
         for item in self.orderItems:
@@ -268,13 +305,13 @@ class TransactionController:
         self.loadProducts() 
 
     def updateTotals(self):
-        calculated_total = 0
+        calculatedTotal = 0
         for item in self.orderItems:
-            paidQty = max((item["qty"] - item["freeQty"]), 0)
+            paidQty = item["paidQty"]
             rowTotal = item["price"] * paidQty
             item["card"]["lblTotalItem"].setText(f"Rp {rowTotal:,.0f}")
-            calculated_total += rowTotal
-        self.total = calculated_total
+            calculatedTotal += rowTotal
+        self.total = calculatedTotal
         self.view.updateTotals(self.total)
         self.validatePaymentStatus()
 
@@ -337,7 +374,7 @@ class TransactionController:
 
         latestTransaction = self.transactionRepo.getAll()[-1]
         memberName = "-" if not self.currentMember else self.currentMember.name
-        printTransaction(latestTransaction, self.productRepo, memberName)
+        printTransaction(latestTransaction, self.productRepo, memberName, self.orderItems)
         
         QMessageBox.information(self.view, "Sukses", "Transaksi Berhasil & Stok Terupdate!")
 
@@ -411,17 +448,21 @@ class TransactionController:
         if not self.activeTransactionPromo: return
         if not self.activeTransactionPromo: return
         if self.activeTransactionPromo.targetProductID:
-            currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
+            currentPromoItem = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
         elif self.activeTransactionPromo.buyProductID:
-            currentPromo = self.productRepo.getProductByID(self.activeTransactionPromo.buyProductID).name
+            currentPromoItem = self.productRepo.getProductByID(self.activeTransactionPromo.buyProductID).name
         else:
             return
         
         for item in self.orderItems:
-            if item["name"] == currentPromo:
+            if item["name"] == currentPromoItem:
                 return
             
         self.activeTransactionPromo = None
+        self.getFreeName = None
+        self.getFreeQty = 0
+
+        uiUpdateHandle = False
         for item in self.orderItems:
             activePromo = self.getApplicablePromo(self.productRepo.getProductByName(item["name"]).productID)
             if activePromo and activePromo.isValid():
@@ -429,11 +470,26 @@ class TransactionController:
                 if activePromo.promoType == "DISCOUNT":
                     item["price"] = activePromo.applyPromo(item["price"])
                 elif activePromo.promoType == "buyXGetY":
-                    self.getFreeQty = activePromo.applyPromo(item["qty"])
                     self.getFreeName = self.productRepo.getProductByID(activePromo.freeProductID).name
+                    self.getFreeQty = activePromo.applyPromo(item["paidQty"])
                     if item["name"] == self.getFreeName:
                         item["freeQty"] = self.getFreeQty
-                return
+                    iCount = item["qty"]
+                    item["qty"] = 0
+                    item["paidQty"] = 0
+                    item["freeQty"] = 0
+                    for i in range(iCount):
+                        uiUpdateHandle = True
+                        self.changeQty(item, 1)
+                    else:
+                        for item2 in self.orderItems:
+                            if item2["name"] == self.getFreeName:
+                                item2["freeQty"] = self.getFreeQty
+                                item2["paidQty"] -= item2["freeQty"]
+                                break
+                break
+        if not uiUpdateHandle:
+            self.updateTotals()
 
     def getDataForReport(self, start: datetime, end: datetime):
         return self.transactionRepo.getByDateRange(start, end)
