@@ -3,11 +3,11 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QTableWidget, QTableWidgetItem, 
                              QHeaderView, QDialog, QFormLayout, QLineEdit, 
                              QComboBox, QDateEdit, QCheckBox, QStackedWidget, 
-                             QFrame, QAbstractItemView, QGraphicsDropShadowEffect)
+                             QFrame, QAbstractItemView, QCompleter)
 from PyQt5.QtCore import Qt, QDate, QSize
-from PyQt5.QtGui import QColor, QFont, QIcon, QPixmap, QCursor
+from PyQt5.QtGui import QColor, QFont, QIcon, QCursor
 
-# --- KONFIGURASI WARNA (Disesuaikan dengan FormEmployee) ---
+# --- KONFIGURASI WARNA ---
 COLORS = {
     "primary": "#0f5132",       
     "primary_hover": "#0a3622",
@@ -157,96 +157,224 @@ class PromoView(QWidget):
         return None
 
 # ============================================================
-# POPUP FORM (Styling adapted)
+# POPUP FORM (Updated UI & Searchable Dropdown)
+# ============================================================
+# ============================================================
+# POPUP FORM (MODERN & CLEAN DESIGN)
 # ============================================================
 class PromoForm(QDialog):
     def __init__(self, parent=None, title="Form Promo"):
         super().__init__(parent)
         self.setWindowTitle(title)
-        self.resize(500, 650)
-        self.setStyleSheet(f"background-color: white; font-family: 'Segoe UI', sans-serif;")
-        self.setup_form()
+        self.resize(550, 720)
+        # Menghilangkan tombol '?' di header window agar lebih bersih
+        self.setWindowFlags(self.windowFlags() & ~Qt.WindowContextHelpButtonHint)
+        self.setup_ui()
 
-    def setup_form(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(30, 30, 30, 30); layout.setSpacing(15)
+    def setup_ui(self):
+        # --- 1. GLOBAL STYLESHEET (MODERN LOOK) ---
+        # Kunci modernisasi ada di sini: Border Radius, Padding, dan Warna Halus
+        self.setStyleSheet(f"""
+            QDialog {{
+                background-color: white;
+            }}
+            QLabel {{
+                font-family: 'Segoe UI', sans-serif;
+                font-size: 14px;
+                color: #374151; /* Gray-700 */
+                font-weight: 600;
+            }}
+            /* Input Style: Melengkung (Radius 8px), Padding Lega, Border Halus */
+            QLineEdit, QComboBox, QDateEdit {{
+                border: 1px solid #d1d5db; /* Gray-300 */
+                border-radius: 8px;        /* LENGKUNGAN */
+                padding: 10px 15px;        /* SPACE DALAM TEXTBOX */
+                background-color: #f9fafb; /* Gray-50 */
+                font-size: 14px;
+                color: #111827;
+                selection-background-color: {COLORS['primary']};
+            }}
+            /* Efek saat diklik (Focus) */
+            QLineEdit:focus, QComboBox:focus, QDateEdit:focus {{
+                border: 2px solid {COLORS['primary']};
+                background-color: white;
+            }}
+            /* Styling Dropdown Arrow agar tidak kotak kaku */
+            QComboBox::drop-down {{
+                border: none;
+                padding-right: 15px;
+            }}
+            QComboBox::down-arrow {{
+                image: none;
+                border-left: 5px solid transparent;
+                border-right: 5px solid transparent;
+                border-top: 5px solid #6b7280; /* Panah custom sederhana */
+                margin-right: 5px;
+            }}
+            QDateEdit::drop-down {{
+                border: none;
+            }}
+            /* Checkbox Modern */
+            QCheckBox {{
+                spacing: 8px;
+                font-size: 14px;
+                color: #374151;
+            }}
+            QCheckBox::indicator {{
+                width: 18px; height: 18px;
+                border-radius: 4px;
+                border: 1px solid #d1d5db;
+            }}
+            QCheckBox::indicator:checked {{
+                background-color: {COLORS['primary']};
+                border: 1px solid {COLORS['primary']};
+            }}
+        """)
 
-        lbl = QLabel(self.windowTitle())
-        lbl.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {COLORS['primary']};")
-        layout.addWidget(lbl)
+        # --- 2. LAYOUT UTAMA ---
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(40, 40, 40, 40)
+        main_layout.setSpacing(25)
 
-        form = QFormLayout()
-        form.setVerticalSpacing(15); form.setHorizontalSpacing(20)
+        # Header Title
+        lbl_header = QLabel(self.windowTitle())
+        lbl_header.setStyleSheet(f"font-size: 24px; font-weight: 800; color: {COLORS['primary']}; margin-bottom: 5px;")
+        main_layout.addWidget(lbl_header)
 
-        style_input = f"border: 1px solid {COLORS['border']}; border-radius: 5px; padding: 8px; background-color: #fafafa;"
+        # Form Container
+        form_layout = QFormLayout()
+        form_layout.setVerticalSpacing(20)
+        form_layout.setHorizontalSpacing(15)
 
-        self.inp_id = QLineEdit(); self.inp_id.setPlaceholderText("(Auto)"); self.inp_id.setReadOnly(True)
-        self.inp_id.setStyleSheet("background-color: #f0f0f0; color: #aaa; border: 1px solid #ccc; padding: 8px; border-radius: 5px;")
-        form.addRow("ID Promo", self.inp_id)
+        # --- FIELD INPUTS ---
+        
+        # ID (Read Only)
+        self.inp_id = QLineEdit()
+        self.inp_id.setPlaceholderText("Auto-generated ID")
+        self.inp_id.setReadOnly(True)
+        self.inp_id.setStyleSheet("background-color: #f3f4f6; color: #9ca3af; border: 1px solid #e5e7eb;")
+        form_layout.addRow("ID Promo", self.inp_id)
 
-        self.inp_name = QLineEdit(); self.inp_name.setPlaceholderText("Nama promo...")
-        self.inp_name.setStyleSheet(style_input)
-        form.addRow("Nama", self.inp_name)
+        # Nama
+        self.inp_name = QLineEdit()
+        self.inp_name.setPlaceholderText("Contoh: Diskon Lebaran")
+        form_layout.addRow("Nama Promo", self.inp_name)
 
-        self.inp_type = QComboBox(); self.inp_type.addItems(["- Pilih -", "DISCOUNT", "buyXGetY"])
-        self.inp_type.setStyleSheet(style_input)
-        form.addRow("Tipe", self.inp_type)
+        # Tipe
+        self.inp_type = QComboBox()
+        self.inp_type.addItems(["- Pilih Tipe -", "DISCOUNT", "buyXGetY"])
+        self.inp_type.setCursor(Qt.PointingHandCursor)
+        form_layout.addRow("Tipe Promo", self.inp_type)
 
-        d_lay = QHBoxLayout()
-        self.inp_start = QDateEdit(); self.inp_start.setDisplayFormat("yyyy-MM-dd"); self.inp_start.setDate(QDate.currentDate()); self.inp_start.setCalendarPopup(True)
-        self.inp_start.setStyleSheet(style_input)
-        self.inp_end = QDateEdit(); self.inp_end.setDisplayFormat("yyyy-MM-dd"); self.inp_end.setDate(QDate.currentDate().addDays(30)); self.inp_end.setCalendarPopup(True)
-        self.inp_end.setStyleSheet(style_input)
-        d_lay.addWidget(self.inp_start); d_lay.addWidget(QLabel("-")); d_lay.addWidget(self.inp_end)
-        form.addRow("Periode", d_lay)
+        # Periode (Layout Horizontal)
+        cont_date = QWidget()
+        lay_date = QHBoxLayout(cont_date)
+        lay_date.setContentsMargins(0,0,0,0); lay_date.setSpacing(10)
 
-        self.chk_active = QCheckBox("Aktif"); self.chk_active.setChecked(True)
-        self.chk_active.setStyleSheet(f"QCheckBox::indicator:checked {{ background-color: {COLORS['primary']}; border-color: {COLORS['primary']}; }}")
-        form.addRow("", self.chk_active)
+        self.inp_start = QDateEdit()
+        self.inp_start.setDisplayFormat("yyyy-MM-dd"); self.inp_start.setDate(QDate.currentDate())
+        self.inp_start.setCalendarPopup(True); self.inp_start.setCursor(Qt.PointingHandCursor)
+        
+        lbl_to = QLabel("s/d"); lbl_to.setStyleSheet("color: #6b7280; font-weight: normal;")
+        
+        self.inp_end = QDateEdit()
+        self.inp_end.setDisplayFormat("yyyy-MM-dd"); self.inp_end.setDate(QDate.currentDate().addDays(30))
+        self.inp_end.setCalendarPopup(True); self.inp_end.setCursor(Qt.PointingHandCursor)
 
-        layout.addLayout(form)
+        lay_date.addWidget(self.inp_start); lay_date.addWidget(lbl_to); lay_date.addWidget(self.inp_end)
+        form_layout.addRow("Periode", cont_date)
 
-        self.dyn_frame = QFrame()
-        self.dyn_frame.setStyleSheet(f"background-color: {COLORS['bg_app']}; border-radius: 8px; padding: 10px; border: 1px solid #e0e0e0;")
-        d_l = QVBoxLayout(self.dyn_frame)
-        self.stack = QStackedWidget(); d_l.addWidget(self.stack); layout.addWidget(self.dyn_frame)
+        # Status Checkbox
+        self.chk_active = QCheckBox("Status Aktif")
+        self.chk_active.setChecked(True); self.chk_active.setCursor(Qt.PointingHandCursor)
+        form_layout.addRow("", self.chk_active)
 
+        main_layout.addLayout(form_layout)
+
+        # Separator Line Halus
+        sep = QFrame()
+        sep.setFrameShape(QFrame.HLine)
+        sep.setStyleSheet("background-color: #e5e7eb; margin: 10px 0;")
+        main_layout.addWidget(sep)
+
+        # --- DYNAMIC STACK (Isi form berubah sesuai tipe) ---
+        self.stack = QStackedWidget()
+        main_layout.addWidget(self.stack)
+
+        # Helper untuk buat Searchable Combo dengan style sama
+        def create_combo(placeholder):
+            cb = QComboBox()
+            cb.setEditable(True); cb.setInsertPolicy(QComboBox.NoInsert)
+            cb.setPlaceholderText(placeholder)
+            cb.completer().setCompletionMode(QCompleter.PopupCompletion)
+            cb.completer().setFilterMode(Qt.MatchContains)
+            return cb
+
+        # PAGE 0: Kosong
         self.stack.addWidget(QWidget())
+
+        # PAGE 1: DISCOUNT
+        p1 = QWidget(); f1 = QFormLayout(p1); f1.setContentsMargins(0,10,0,0); f1.setVerticalSpacing(20)
+        self.inp_disc_type = QComboBox(); self.inp_disc_type.addItems(["PERCENT", "FIXED"]); self.inp_disc_type.setCursor(Qt.PointingHandCursor)
+        self.inp_disc_val = QLineEdit(); self.inp_disc_val.setPlaceholderText("Nominal (misal: 10 atau 5000)")
+        self.inp_target_pid = create_combo("Cari produk...")
         
-        # --- Page 1: Discount ---
-        p1 = QWidget(); f1 = QFormLayout(p1)
-        self.inp_disc_type = QComboBox(); self.inp_disc_type.addItems(["PERCENT", "FIXED"]); self.inp_disc_type.setStyleSheet(style_input)
-        self.inp_disc_val = QLineEdit(); self.inp_disc_val.setStyleSheet(style_input)
-        self.inp_target_pid = QLineEdit(); self.inp_target_pid.setPlaceholderText("0 (Semua)"); self.inp_target_pid.setStyleSheet(style_input)
-        
-        f1.addRow("Jenis", self.inp_disc_type)
+        f1.addRow("Jenis Potongan", self.inp_disc_type)
         f1.addRow("Nilai", self.inp_disc_val)
-        f1.addRow("Target ID", self.inp_target_pid)
+        f1.addRow("Target Produk", self.inp_target_pid)
         self.stack.addWidget(p1)
 
-        # --- Page 2: BOGO ---
-        p2 = QWidget(); f2 = QFormLayout(p2)
-        self.inp_buy_qty = QLineEdit(); self.inp_buy_qty.setStyleSheet(style_input)
-        self.inp_buy_pid = QLineEdit(); self.inp_buy_pid.setStyleSheet(style_input)
-        self.inp_free_qty = QLineEdit(); self.inp_free_qty.setStyleSheet(style_input)
-        self.inp_free_pid = QLineEdit(); self.inp_free_pid.setStyleSheet(style_input)
+        # PAGE 2: BUY X GET Y
+        p2 = QWidget(); f2 = QFormLayout(p2); f2.setContentsMargins(0,10,0,0); f2.setVerticalSpacing(15)
         
+        # Sub-Labels
+        lbl_buy = QLabel("SYARAT PEMBELIAN (X)"); lbl_buy.setStyleSheet(f"color:{COLORS['primary']}; margin-top:5px;")
+        lbl_get = QLabel("HADIAH (Y)"); lbl_get.setStyleSheet(f"color:{COLORS['primary']}; margin-top:10px;")
+
+        self.inp_buy_qty = QLineEdit(); self.inp_buy_qty.setPlaceholderText("Qty Beli")
+        self.inp_buy_pid = create_combo("Cari produk beli...")
+        self.inp_free_qty = QLineEdit(); self.inp_free_qty.setPlaceholderText("Qty Gratis")
+        self.inp_free_pid = create_combo("Cari produk hadiah...")
+
+        f2.addRow(lbl_buy)
         f2.addRow("Beli Qty", self.inp_buy_qty)
-        f2.addRow("Prod ID (Beli)", self.inp_buy_pid)
+        f2.addRow("Produk", self.inp_buy_pid)
+        f2.addRow(lbl_get)
         f2.addRow("Gratis Qty", self.inp_free_qty)
-        f2.addRow("Prod ID (Gratis)", self.inp_free_pid)
+        f2.addRow("Produk", self.inp_free_pid)
         self.stack.addWidget(p2)
 
-        layout.addStretch()
+        main_layout.addStretch()
 
-        b_lay = QHBoxLayout()
-        self.btn_cncl = QPushButton("Batal"); self.btn_cncl.setCursor(Qt.PointingHandCursor)
-        self.btn_cncl.setStyleSheet(f"border: 1px solid {COLORS['border']}; background: white; padding: 10px; border-radius: 5px;")
-        self.btn_sav = QPushButton("Simpan Data"); self.btn_sav.setCursor(Qt.PointingHandCursor)
-        self.btn_sav.setStyleSheet(f"border: none; background: {COLORS['primary']}; color: white; padding: 10px; border-radius: 5px; font-weight: bold;")
-        b_lay.addWidget(self.btn_cncl); b_lay.addWidget(self.btn_sav)
-        layout.addLayout(b_lay)
+        # --- FOOTER BUTTONS ---
+        btn_box = QHBoxLayout()
+        btn_box.setSpacing(15)
 
+        self.btn_cncl = QPushButton("Batal")
+        self.btn_cncl.setCursor(Qt.PointingHandCursor); self.btn_cncl.setFixedHeight(45)
+        self.btn_cncl.setStyleSheet(f"""
+            QPushButton {{
+                background-color: white; border: 1px solid #d1d5db; border-radius: 8px;
+                color: #4b5563; font-weight: 600; font-size: 14px;
+            }}
+            QPushButton:hover {{ background-color: #f3f4f6; color: #111827; }}
+        """)
+
+        self.btn_sav = QPushButton("Simpan Promo")
+        self.btn_sav.setCursor(Qt.PointingHandCursor); self.btn_sav.setFixedHeight(45)
+        self.btn_sav.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {COLORS['primary']}; border: none; border-radius: 8px;
+                color: white; font-weight: 600; font-size: 14px;
+            }}
+            QPushButton:hover {{ background-color: {COLORS['primary_hover']}; }}
+        """)
+
+        btn_box.addWidget(self.btn_cncl)
+        btn_box.addWidget(self.btn_sav)
+        main_layout.addLayout(btn_box)
+
+        # Connect Events
         self.inp_type.currentTextChanged.connect(self.on_type_change)
         self.btn_cncl.clicked.connect(self.reject)
         self.btn_sav.clicked.connect(self.accept)
@@ -256,6 +384,22 @@ class PromoForm(QDialog):
         elif t == "buyXGetY": self.stack.setCurrentIndex(2)
         else: self.stack.setCurrentIndex(0)
 
+    def set_product_choices(self, products):
+        self.inp_target_pid.clear(); self.inp_buy_pid.clear(); self.inp_free_pid.clear()
+        default = "Semua Produk / Tidak dipilih"
+        self.inp_target_pid.addItem(default, 0); self.inp_buy_pid.addItem(default, 0); self.inp_free_pid.addItem(default, 0)
+
+        for p in products:
+            txt = f"{p.name} (ID: {p.productID})"
+            self.inp_target_pid.addItem(txt, p.productID)
+            self.inp_buy_pid.addItem(txt, p.productID)
+            self.inp_free_pid.addItem(txt, p.productID)
+
+    def set_combo_selection(self, combo, pid):
+        if pid is None: return
+        idx = combo.findData(pid)
+        if idx >= 0: combo.setCurrentIndex(idx)
+
     def get_data(self):
         d = {
             "id": self.inp_id.text(), "name": self.inp_name.text(), "type": self.inp_type.currentText(),
@@ -263,19 +407,21 @@ class PromoForm(QDialog):
             "active": 1 if self.chk_active.isChecked() else 0,
             "disc_type": None, "disc_val": 0, "target_pid": 0, "buy_qty": 0, "free_qty": 0, "buy_pid": 0, "free_pid": 0
         }
+        
+        def get_id(combo):
+            val = combo.currentData()
+            return int(val) if val is not None else 0
+
         if d["type"] == "DISCOUNT":
             d["disc_type"] = self.inp_disc_type.currentText()
             try: d["disc_val"] = float(self.inp_disc_val.text())
             except: pass
-            try: d["target_pid"] = int(self.inp_target_pid.text())
-            except: pass
+            d["target_pid"] = get_id(self.inp_target_pid)
         elif d["type"] == "buyXGetY":
             try: d["buy_qty"] = int(self.inp_buy_qty.text())
             except: pass
             try: d["free_qty"] = int(self.inp_free_qty.text())
             except: pass
-            try: d["buy_pid"] = int(self.inp_buy_pid.text())
-            except: pass
-            try: d["free_pid"] = int(self.inp_free_pid.text())
-            except: pass
+            d["buy_pid"] = get_id(self.inp_buy_pid)
+            d["free_pid"] = get_id(self.inp_free_pid)
         return d
