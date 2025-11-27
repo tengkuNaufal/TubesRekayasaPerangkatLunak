@@ -260,6 +260,7 @@ class TransactionController:
                     for item2 in self.orderItems:
                         if item2["name"] == self.getFreeName:
                             item2["freeQty"] = self.getFreeQty
+                            item2["paidQty"] = max(item2["qty"] - item2["freeQty"], 0)
                             break
 
 
