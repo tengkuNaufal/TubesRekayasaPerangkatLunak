@@ -423,7 +423,10 @@ class TransactionView(QWidget):
         topLayout.addWidget(nameLabel); topLayout.addStretch(); topLayout.addWidget(delBtn)
         
         priceInfo = f"Rp {itemData['price']:,.0f}"
-        if itemData["promo"] and itemData["promo"].promoType == "DISCOUNT" and itemData["promo"].isValid(): priceInfo += f" (Disc {itemData['promo'].discountValue}%)"
+        if itemData["promo"] and itemData["promo"].promoType == "DISCOUNT" and itemData["promo"].isValid(): 
+            p = itemData["promo"]
+            symbol = "%" if p.discountType == "PERCENT" else ""
+            priceInfo += f" (Disc {p.discountValue}{symbol})"
         elif itemData["promo"] and itemData["promo"].promoType == "buyXGetY" and itemData["promo"].isValid(): priceInfo += f" (B{itemData['promo'].buyQty}G{itemData['promo'].freeQty})"
         lblUnitPrice = QLabel(priceInfo); lblUnitPrice.setStyleSheet("color: gray; font-size: 11px; border: none;")
 
