@@ -449,6 +449,8 @@ class TransactionController:
         self.activeTransactionPromo = None
         self.getFreeName = None
         self.getFreeQty = 0
+
+        uiUpdateHandle = False
         for item in self.orderItems:
             activePromo = self.getApplicablePromo(self.productRepo.getProductByName(item["name"]).productID)
             if activePromo and activePromo.isValid():
@@ -465,6 +467,7 @@ class TransactionController:
                     item["paidQty"] = 0
                     item["freeQty"] = 0
                     for i in range(iCount):
+                        uiUpdateHandle = True
                         self.changeQty(item, 1)
                     else:
                         for item2 in self.orderItems:
@@ -473,7 +476,8 @@ class TransactionController:
                                 item2["paidQty"] -= item2["freeQty"]
                                 break
                 break
-        self.updateTotals()
+        if not uiUpdateHandle:
+            self.updateTotals()
 
     def getDataForReport(self, start: datetime, end: datetime):
         return self.transactionRepo.getByDateRange(start, end)
