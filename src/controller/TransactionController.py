@@ -363,7 +363,7 @@ class TransactionController:
 
         latestTransaction = self.transactionRepo.getAll()[-1]
         memberName = "-" if not self.currentMember else self.currentMember.name
-        printTransaction(latestTransaction, self.productRepo, memberName)
+        printTransaction(latestTransaction, self.productRepo, memberName, self.orderItems)
         
         QMessageBox.information(self.view, "Sukses", "Transaksi Berhasil & Stok Terupdate!")
 
