@@ -114,11 +114,12 @@ class TransactionView(QWidget):
         # --- Member Info (UPDATED IMPLEMENTATION) ---
         memberBox = QFrame()
         memberBox.setStyleSheet(f"background-color: {self.colorPrimary}; border-radius: 15px;")
-        memberBox.setFixedHeight(90) 
+        memberBox.setFixedHeight(140)  # Increased height for point usage
         self.addShadow(memberBox)
         
         mbLayout = QVBoxLayout(memberBox)
         mbLayout.setContentsMargins(15, 10, 15, 10)
+        mbLayout.setSpacing(8)
         
         lblTitle = QLabel("Member Information")
         lblTitle.setStyleSheet("color: #A0Ceb6; font-size: 11px; font-weight: 600;")
@@ -160,9 +161,15 @@ class TransactionView(QWidget):
         
         # --- STATE 2: Display Mode ---
         self.pageDisplay = QWidget()
-        displayLayout = QHBoxLayout(self.pageDisplay)
+        displayLayout = QVBoxLayout(self.pageDisplay)
         displayLayout.setContentsMargins(0, 0, 0, 0)
+        displayLayout.setSpacing(5)
 
+        # Top Row: Member Info + Remove Button
+        topRowWidget = QWidget()
+        topRowLayout = QHBoxLayout(topRowWidget)
+        topRowLayout.setContentsMargins(0, 0, 0, 0)
+        
         infoVBox = QVBoxLayout()
         infoVBox.setSpacing(0)
         self.lblMemberName = QLabel("-")
@@ -183,15 +190,72 @@ class TransactionView(QWidget):
             QPushButton:hover { background-color: #d9534f; }
         """)
 
-        displayLayout.addLayout(infoVBox)
-        displayLayout.addStretch()
-        displayLayout.addWidget(self.btnRemoveMember)
+        topRowLayout.addLayout(infoVBox)
+        topRowLayout.addStretch()
+        topRowLayout.addWidget(self.btnRemoveMember)
+        displayLayout.addWidget(topRowWidget)
+        
+        # --- Point Usage Row ---
+        pointUsageWidget = QWidget()
+        pointUsageLayout = QHBoxLayout(pointUsageWidget)
+        pointUsageLayout.setContentsMargins(0, 5, 0, 0)
+        pointUsageLayout.setSpacing(8)
+        
+        self.pointUsageInput = QLineEdit()
+        self.pointUsageInput.setPlaceholderText("Gunakan poin (10 poin = Rp 1.000)")
+        self.pointUsageInput.setValidator(QIntValidator(0, 999999))
+        self.pointUsageInput.setStyleSheet("""
+            QLineEdit { 
+                border: 1px solid rgba(255,255,255,0.3); border-radius: 6px; 
+                padding: 4px 8px; color: white; background-color: rgba(255,255,255,0.1); 
+                font-size: 11px;
+            }
+            QLineEdit::placeholder { color: rgba(255,255,255,0.5); }
+            QLineEdit:focus { border: 1px solid #FFC107; background-color: rgba(255,255,255,0.2); }
+        """)
+        
+        self.btnUseAllPoints = QPushButton("Max")
+        self.btnUseAllPoints.setFixedSize(40, 26)
+        self.btnUseAllPoints.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnUseAllPoints.setStyleSheet(f"""
+            QPushButton {{ 
+                background-color: {self.colorAccent}; color: {self.colorPrimary}; 
+                border-radius: 6px; font-weight: bold; font-size: 10px; border: none; 
+            }}
+            QPushButton:hover {{ background-color: #FFD54F; }}
+        """)
+        
+        self.btnApplyPoints = QPushButton("Pakai")
+        self.btnApplyPoints.setFixedSize(45, 26)
+        self.btnApplyPoints.setCursor(QCursor(Qt.PointingHandCursor))
+        self.btnApplyPoints.setStyleSheet(f"""
+            QPushButton {{ 
+                background-color: #4CAF50; color: white; 
+                border-radius: 6px; font-weight: bold; font-size: 10px; border: none; 
+            }}
+            QPushButton:hover {{ background-color: #45a049; }}
+        """)
+        
+        pointUsageLayout.addWidget(self.pointUsageInput)
+        pointUsageLayout.addWidget(self.btnUseAllPoints)
+        pointUsageLayout.addWidget(self.btnApplyPoints)
+        displayLayout.addWidget(pointUsageWidget)
+        
+        # --- Point Discount Label ---
+        self.lblPointDiscount = QLabel("")
+        self.lblPointDiscount.setStyleSheet("color: #90EE90; font-size: 10px; font-weight: 600;")
+        self.lblPointDiscount.hide()
+        displayLayout.addWidget(self.lblPointDiscount)
 
         self.memberStack.addWidget(self.pageInput)   
         self.memberStack.addWidget(self.pageDisplay) 
 
         mbLayout.addWidget(self.memberStack)
         rightContainer.addWidget(memberBox)
+        
+        # Initialize point usage variables
+        self.pointsUsed = 0
+        self.pointDiscount = 0
 
         # --- Order Header ---
         ooHeader = QHBoxLayout()
@@ -228,6 +292,20 @@ class TransactionView(QWidget):
         subtotalLayout.addStretch()
         subtotalLayout.addWidget(self.subtotalLabel)
         rightContainer.addLayout(subtotalLayout)
+        
+        # --- Point Discount Display ---
+        self.pointDiscountLayout = QHBoxLayout()
+        self.lblPointDiscountDisplay = QLabel("Potongan Poin: -Rp 0")
+        self.lblPointDiscountDisplay.setStyleSheet("font-size: 13px; color: #4CAF50; font-weight: 600;")
+        self.pointDiscountLayout.addWidget(QLabel("Potongan Poin", styleSheet="font-size: 13px; color: #4CAF50;"))
+        self.pointDiscountLayout.addStretch()
+        self.pointDiscountLayout.addWidget(self.lblPointDiscountDisplay)
+        
+        # Container widget untuk point discount (untuk bisa hide/show)
+        self.pointDiscountContainer = QWidget()
+        self.pointDiscountContainer.setLayout(self.pointDiscountLayout)
+        self.pointDiscountContainer.hide()
+        rightContainer.addWidget(self.pointDiscountContainer)
 
         # --- Total Box ---
         totalBox = QFrame()
@@ -473,10 +551,17 @@ class TransactionView(QWidget):
         item["card"]["qtyLabel"].setText(str(item["qty"]))
         
 
-    def updateTotals(self, subtotal):
-        self.currentTotalValue = subtotal
+    def updateTotals(self, subtotal, pointDiscount=0):
+        self.currentTotalValue = max(0, subtotal - pointDiscount)
         self.subtotalLabel.setText(f"Rp {subtotal:,.0f}")
-        self.totalAmountLabel.setText(f"Rp {subtotal:,.0f}")
+        self.totalAmountLabel.setText(f"Rp {self.currentTotalValue:,.0f}")
+        
+        # Update point discount display
+        if pointDiscount > 0:
+            self.lblPointDiscountDisplay.setText(f"-Rp {pointDiscount:,.0f}")
+            self.pointDiscountContainer.show()
+        else:
+            self.pointDiscountContainer.hide()
         
     def selectMethod(self, btn):
         self.cashBtn.setChecked(False)

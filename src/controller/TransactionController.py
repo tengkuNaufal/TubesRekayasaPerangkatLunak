@@ -23,6 +23,11 @@ class TransactionController:
         self.memberRepo = MemberRepository()
         self.currentMember = None
         
+        # --- Point Usage Logic ---
+        self.pointsUsed = 0
+        self.pointDiscount = 0
+        self.POINT_CONVERSION_RATE = 100  # 10 poin = Rp 1.000 (1 poin = Rp 100)
+        
         self.activeTransactionPromo = None
         self.orderItems = []
         self.total = 0
@@ -63,6 +68,11 @@ class TransactionController:
         self.view.memberInput.returnPressed.connect(self.handleSearchMember)
         self.view.btnAddMember.clicked.connect(self.handleOpenMemberForm)
         self.view.btnRemoveMember.clicked.connect(self.handleClearMember)
+        
+        # Point usage connections
+        self.view.btnUseAllPoints.clicked.connect(self.handleUseAllPoints)
+        self.view.btnApplyPoints.clicked.connect(self.handleApplyPoints)
+        self.view.pointUsageInput.textChanged.connect(self.previewPointUsage)
 
     def handleSearchMember(self):
         keyword = self.view.memberInput.text().strip()
@@ -101,11 +111,110 @@ class TransactionController:
         self.view.lblMemberName.setText(member.name)
         self.view.lblMemberPoint.setText(f"Points: {member.point}")
         self.view.memberStack.setCurrentIndex(1)
+        
+        # Reset point usage when member changes
+        self.pointsUsed = 0
+        self.pointDiscount = 0
+        self.view.pointUsageInput.clear()
+        self.view.lblPointDiscount.hide()
+        self.updateTotals()
 
     def handleClearMember(self):
         self.currentMember = None
+        self.pointsUsed = 0
+        self.pointDiscount = 0
+        self.view.pointUsageInput.clear()
+        self.view.lblPointDiscount.hide()
         self.view.memberStack.setCurrentIndex(0)
         self.view.memberInput.setFocus()
+        self.updateTotals()
+    
+    # --- POINT USAGE METHODS ---
+    def handleUseAllPoints(self):
+        """Set input ke maksimum poin yang bisa digunakan"""
+        if not self.currentMember:
+            return
+        
+        # Hitung subtotal terlebih dahulu
+        subtotal = sum(item["price"] * item["paidQty"] for item in self.orderItems)
+        
+        # Hitung maksimum poin yang bisa digunakan (tidak boleh melebihi total)
+        maxPointsByTotal = int(subtotal / self.POINT_CONVERSION_RATE)
+        maxUsablePoints = min(self.currentMember.point, maxPointsByTotal)
+        
+        self.view.pointUsageInput.setText(str(maxUsablePoints))
+    
+    def previewPointUsage(self):
+        """Preview potongan poin saat user mengetik"""
+        if not self.currentMember:
+            self.view.lblPointDiscount.hide()
+            return
+        
+        text = self.view.pointUsageInput.text()
+        if not text or not text.isdigit():
+            self.view.lblPointDiscount.hide()
+            return
+        
+        points = int(text)
+        discount = points * self.POINT_CONVERSION_RATE
+        
+        if points > self.currentMember.point:
+            self.view.lblPointDiscount.setText(f"⚠ Poin tidak cukup (max: {self.currentMember.point})")
+            self.view.lblPointDiscount.setStyleSheet("color: #FF6B6B; font-size: 10px; font-weight: 600;")
+        else:
+            self.view.lblPointDiscount.setText(f"💰 Potongan: Rp {discount:,.0f}")
+            self.view.lblPointDiscount.setStyleSheet("color: #90EE90; font-size: 10px; font-weight: 600;")
+        
+        self.view.lblPointDiscount.show()
+    
+    def handleApplyPoints(self):
+        """Apply poin untuk mengurangi total pembayaran"""
+        if not self.currentMember:
+            QMessageBox.warning(self.view, "Error", "Pilih member terlebih dahulu!")
+            return
+        
+        if len(self.orderItems) == 0:
+            QMessageBox.warning(self.view, "Error", "Keranjang masih kosong!")
+            return
+        
+        text = self.view.pointUsageInput.text()
+        if not text or not text.isdigit():
+            QMessageBox.warning(self.view, "Input Invalid", "Masukkan jumlah poin yang valid!")
+            return
+        
+        points = int(text)
+        
+        if points <= 0:
+            QMessageBox.warning(self.view, "Input Invalid", "Jumlah poin harus lebih dari 0!")
+            return
+        
+        if points > self.currentMember.point:
+            QMessageBox.warning(self.view, "Poin Tidak Cukup", 
+                              f"Poin tidak mencukupi! Tersedia: {self.currentMember.point} poin")
+            return
+        
+        # Hitung subtotal
+        subtotal = sum(item["price"] * item["paidQty"] for item in self.orderItems)
+        discount = points * self.POINT_CONVERSION_RATE
+        
+        # Batasi diskon tidak melebihi subtotal
+        if discount > subtotal:
+            maxPoints = int(subtotal / self.POINT_CONVERSION_RATE)
+            QMessageBox.warning(self.view, "Melebihi Total", 
+                              f"Maksimal poin yang bisa digunakan: {maxPoints} poin")
+            self.view.pointUsageInput.setText(str(maxPoints))
+            return
+        
+        self.pointsUsed = points
+        self.pointDiscount = discount
+        
+        self.view.lblPointDiscount.setText(f"✅ {points} poin = -Rp {discount:,.0f}")
+        self.view.lblPointDiscount.setStyleSheet("color: #90EE90; font-size: 10px; font-weight: 600;")
+        self.view.lblPointDiscount.show()
+        
+        self.updateTotals()
+        QMessageBox.information(self.view, "Poin Diterapkan", 
+                               f"{points} poin berhasil diterapkan!\nPotongan: Rp {discount:,.0f}")
 
     # ------------------------------------------------------------------
     # LOAD PRODUCTS (UPDATED WITH STOCK)
@@ -227,63 +336,72 @@ class TransactionController:
                 item["card"]["btnPlus"].setEnabled(False)
                 return
             elif newQty == maxStock:
-                # Jika pas di batas, disable button
                 item["card"]["btnPlus"].setEnabled(False)
             else:
                 item["card"]["btnPlus"].setEnabled(True)
         else:
-             # Jika dikurangi, pasti aman untuk di-plus lagi (kecuali maxStock 0/1)
              if newQty < maxStock:
                  item["card"]["btnPlus"].setEnabled(True)
 
         item["qty"] = newQty
-        if delta > 0:
-            promo = item["promo"]
-            promoItemID = self.productRepo.getProductByName(item["name"]).productID
-            if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid():
-                self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
-                self.getFreeQty = promo.applyPromo(item["paidQty"])
-                if item["name"] != self.getFreeName:
-                    for item2 in self.orderItems:
-                        if item2["name"] == self.getFreeName:
-                            item2["freeQty"] = self.getFreeQty
-                            break
-                else:
-                    item["freeQty"] = self.getFreeQty
         
-            if item["qty"] > item["paidQty"] + item["freeQty"]:
-                item["paidQty"] += delta
-
-            if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid() and item["name"] != self.getFreeName:
-                self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
-                self.getFreeQty = promo.applyPromo(item["paidQty"])
-                if item["name"] != self.getFreeName:
-                    for item2 in self.orderItems:
-                        if item2["name"] == self.getFreeName:
-                            item2["freeQty"] = self.getFreeQty
-                            item2["paidQty"] = max(item2["qty"] - item2["freeQty"], 0)
-                            break
-
-
-        if delta < 0:
-            if item["qty"] < item["paidQty"] + item["freeQty"]:
-                item["paidQty"] += delta
-
-            promo = item["promo"]
-            promoItemID = self.productRepo.getProductByName(item["name"]).productID
-            if promo and promo.promoType == "buyXGetY" and promoItemID == self.activeTransactionPromo.buyProductID and promo.isValid():
-                self.getFreeName = self.productRepo.getProductByID(promo.freeProductID).name
-                self.getFreeQty = promo.applyPromo(item["paidQty"])
-                if item["name"] != self.getFreeName:
-                    for item2 in self.orderItems:
-                        if item2["name"] == self.getFreeName:
-                            item2["freeQty"] = self.getFreeQty
-                            break
+        # Handle Buy X Get Y Promo Logic
+        promo = self.activeTransactionPromo
+        if promo and promo.promoType == "buyXGetY" and promo.isValid():
+            buyProductName = self.productRepo.getProductByID(promo.buyProductID).name
+            freeProductName = self.productRepo.getProductByID(promo.freeProductID).name
+            isSameProduct = (buyProductName == freeProductName)
+            
+            if isSameProduct:
+                # Kasus: Buy dan Free adalah produk yang sama (e.g., Buy 2 Latte Get 1 Latte)
+                if item["name"] == buyProductName:
+                    # Hitung freeQty dan paidQty berdasarkan total qty
+                    item["freeQty"] = promo.applyPromo(item["qty"])
+                    item["paidQty"] = item["qty"] - item["freeQty"]
+                    self.getFreeName = freeProductName
+                    self.getFreeQty = item["freeQty"]
                 else:
-                    item["freeQty"] = self.getFreeQty
-
-            if item["qty"] > item["paidQty"] + item["freeQty"]:
-                item["paidQty"] -= delta
+                    # Item lain tanpa promo
+                    item["paidQty"] = item["qty"]
+                    item["freeQty"] = 0
+            else:
+                # Kasus: Buy dan Free adalah produk berbeda (e.g., Buy 2 Espresso Get 1 Croissant)
+                # Cari trigger item (produk yang dibeli)
+                triggerItem = None
+                for orderItem in self.orderItems:
+                    if orderItem["name"] == buyProductName:
+                        triggerItem = orderItem
+                        break
+                
+                if item["name"] == buyProductName:
+                    # Item trigger - semua qty harus dibayar
+                    item["paidQty"] = item["qty"]
+                    item["freeQty"] = 0
+                    
+                    # Hitung bonus untuk free product berdasarkan qty trigger
+                    self.getFreeQty = promo.applyPromo(item["qty"])
+                    self.getFreeName = freeProductName
+                    
+                    # Update free item jika ada di order
+                    for item2 in self.orderItems:
+                        if item2["name"] == freeProductName:
+                            item2["freeQty"] = min(self.getFreeQty, item2["qty"])
+                            item2["paidQty"] = item2["qty"] - item2["freeQty"]
+                            break
+                            
+                elif item["name"] == freeProductName and triggerItem:
+                    # Item free product
+                    self.getFreeQty = promo.applyPromo(triggerItem["qty"])
+                    item["freeQty"] = min(self.getFreeQty, item["qty"])
+                    item["paidQty"] = item["qty"] - item["freeQty"]
+                else:
+                    # Item biasa tanpa promo
+                    item["paidQty"] = item["qty"]
+                    item["freeQty"] = 0
+        else:
+            # Tidak ada promo aktif atau bukan buyXGetY
+            item["paidQty"] = item["qty"]
+            item["freeQty"] = 0
 
         item["card"]["qtyLabel"].setText(str(newQty))
         self.updateTotals()
@@ -300,6 +418,17 @@ class TransactionController:
         self.orderItems.clear()
         self.activeTransactionPromo = None
         self.total = 0
+        self.getFreeName = None
+        self.getFreeQty = 0
+        
+        # Reset point usage
+        self.pointsUsed = 0
+        self.pointDiscount = 0
+        if hasattr(self.view, 'pointUsageInput'):
+            self.view.pointUsageInput.clear()
+        if hasattr(self.view, 'lblPointDiscount'):
+            self.view.lblPointDiscount.hide()
+        
         self.updateTotals()
         # Refresh product grid agar stok visual reset (opsional, tapi bagus untuk UX)
         self.loadProducts() 
@@ -311,8 +440,9 @@ class TransactionController:
             rowTotal = item["price"] * paidQty
             item["card"]["lblTotalItem"].setText(f"Rp {rowTotal:,.0f}")
             calculatedTotal += rowTotal
-        self.total = calculatedTotal
-        self.view.updateTotals(self.total)
+        
+        self.total = max(0, calculatedTotal - self.pointDiscount)
+        self.view.updateTotals(calculatedTotal, self.pointDiscount)
         self.validatePaymentStatus()
 
     def selectMethod(self, btn):
@@ -365,18 +495,33 @@ class TransactionController:
         )
         
         if self.currentMember:
+            # Kurangi poin yang digunakan
+            self.currentMember.point -= self.pointsUsed
+            
+            # Tambah poin baru (5% dari total pembayaran setelah potongan poin)
             newPoints = int(5 * self.total / 100)
             self.currentMember.point += newPoints
             self.memberRepo.updateMember(self.currentMember)
+            
+            # Tampilkan info poin
+            pointInfo = f"\\n\\nPoin digunakan: {self.pointsUsed} poin" if self.pointsUsed > 0 else ""
+            pointInfo += f"\\nPoin diperoleh: +{newPoints} poin"
+            pointInfo += f"\\nSisa poin: {self.currentMember.point} poin"
+        else:
+            pointInfo = ""
 
         self.activeTransactionPromo = None
         self.transactionRepo.insertTransaction(transaction)
 
         latestTransaction = self.transactionRepo.getAll()[-1]
         memberName = "-" if not self.currentMember else self.currentMember.name
-        printTransaction(latestTransaction, self.productRepo, memberName, self.orderItems)
+        printTransaction(latestTransaction, self.productRepo, memberName, self.orderItems, self.pointsUsed, self.pointDiscount)
         
-        QMessageBox.information(self.view, "Sukses", "Transaksi Berhasil & Stok Terupdate!")
+        QMessageBox.information(self.view, "Sukses", f"Transaksi Berhasil & Stok Terupdate!{pointInfo}")
+        
+        # Reset point usage
+        self.pointsUsed = 0
+        self.pointDiscount = 0
 
         self.resetOrder()
         self.updateTotals()
@@ -436,60 +581,84 @@ class TransactionController:
         promoRepo.createPromo(promo2)
 
     def getApplicablePromo(self, productID):
+        """Ambil promo pertama yang valid untuk produk tertentu (urutan berdasarkan database = overview)"""
         promos = self.promoRepo.getAllPromos()
         for promo in promos:
+            if not promo.isValid():  # Skip promo yang tidak aktif/expired
+                continue
             if promo.promoType == "DISCOUNT" and promo.targetProductID == productID:
                 return promo
-            if promo.promoType == "buyXGetY" and promo.buyProductID == productID:
+            if promo.promoType == "buyXGetY" and (promo.buyProductID == productID or promo.freeProductID == productID):
                 return promo
         return None
 
     def updateTransactionPromo(self):
-        if not self.activeTransactionPromo: return
-        if not self.activeTransactionPromo: return
-        if self.activeTransactionPromo.targetProductID:
-            currentPromoItem = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
-        elif self.activeTransactionPromo.buyProductID:
-            currentPromoItem = self.productRepo.getProductByID(self.activeTransactionPromo.buyProductID).name
-        else:
+        """Update promo aktif saat item dihapus - prioritaskan promo pertama di database"""
+        if not self.activeTransactionPromo: 
             return
-        
-        for item in self.orderItems:
-            if item["name"] == currentPromoItem:
-                return
             
+        # Cek apakah produk trigger promo masih ada di order
+        currentPromoItem = None
+        if self.activeTransactionPromo.promoType == "DISCOUNT" and self.activeTransactionPromo.targetProductID:
+            currentPromoItem = self.productRepo.getProductByID(self.activeTransactionPromo.targetProductID).name
+        elif self.activeTransactionPromo.promoType == "buyXGetY" and self.activeTransactionPromo.buyProductID:
+            currentPromoItem = self.productRepo.getProductByID(self.activeTransactionPromo.buyProductID).name
+        
+        if currentPromoItem:
+            for item in self.orderItems:
+                if item["name"] == currentPromoItem:
+                    return  # Promo masih valid
+            
+        # Promo tidak valid lagi, reset dan cari promo baru
         self.activeTransactionPromo = None
         self.getFreeName = None
         self.getFreeQty = 0
-
-        uiUpdateHandle = False
+        
+        # Reset semua freeQty di order items
         for item in self.orderItems:
-            activePromo = self.getApplicablePromo(self.productRepo.getProductByName(item["name"]).productID)
-            if activePromo and activePromo.isValid():
+            item["freeQty"] = 0
+            item["paidQty"] = item["qty"]
+
+        # Cari promo baru berdasarkan urutan di database (prioritas pertama)
+        for item in self.orderItems:
+            productID = self.productRepo.getProductByName(item["name"]).productID
+            activePromo = self.getApplicablePromo(productID)
+            
+            if activePromo:
                 self.activeTransactionPromo = activePromo
+                
                 if activePromo.promoType == "DISCOUNT":
-                    item["price"] = activePromo.applyPromo(item["price"])
+                    originalProduct = self.productRepo.getProductByName(item["name"])
+                    item["price"] = activePromo.applyPromo(originalProduct.price)
+                    
                 elif activePromo.promoType == "buyXGetY":
-                    self.getFreeName = self.productRepo.getProductByID(activePromo.freeProductID).name
-                    self.getFreeQty = activePromo.applyPromo(item["paidQty"])
-                    if item["name"] == self.getFreeName:
-                        item["freeQty"] = self.getFreeQty
-                    iCount = item["qty"]
-                    item["qty"] = 0
-                    item["paidQty"] = 0
-                    item["freeQty"] = 0
-                    for i in range(iCount):
-                        uiUpdateHandle = True
-                        self.changeQty(item, 1)
-                    else:
-                        for item2 in self.orderItems:
-                            if item2["name"] == self.getFreeName:
-                                item2["freeQty"] = self.getFreeQty
-                                item2["paidQty"] -= item2["freeQty"]
-                                break
+                    buyProductName = self.productRepo.getProductByID(activePromo.buyProductID).name
+                    freeProductName = self.productRepo.getProductByID(activePromo.freeProductID).name
+                    isSameProduct = (buyProductName == freeProductName)
+                    
+                    if item["name"] == buyProductName:
+                        self.getFreeName = freeProductName
+                        
+                        if isSameProduct:
+                            # Buy dan Free produk sama - hitung berdasarkan total qty
+                            item["freeQty"] = activePromo.applyPromo(item["qty"])
+                            item["paidQty"] = item["qty"] - item["freeQty"]
+                            self.getFreeQty = item["freeQty"]
+                        else:
+                            # Buy dan Free produk beda - trigger bayar semua
+                            item["paidQty"] = item["qty"]
+                            item["freeQty"] = 0
+                            self.getFreeQty = activePromo.applyPromo(item["qty"])
+                            
+                            # Update free item jika ada
+                            for item2 in self.orderItems:
+                                if item2["name"] == freeProductName:
+                                    item2["freeQty"] = min(self.getFreeQty, item2["qty"])
+                                    item2["paidQty"] = item2["qty"] - item2["freeQty"]
+                                    break
                 break
-        if not uiUpdateHandle:
-            self.updateTotals()
+        
+        self.updateTotals()
 
     def getDataForReport(self, start: datetime, end: datetime):
         return self.transactionRepo.getByDateRange(start, end)

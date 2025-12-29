@@ -2,10 +2,12 @@ import webbrowser
 import os
 from src.model.PromoModel import PromoRepository  # [BARU] Import Promo Repo
 
-def generateStrukHtml(transaction, product_repo, member_name, order_items):
+def generateStrukHtml(transaction, product_repo, member_name, order_items, points_used=0, point_discount=0):
     """
     transaction: object Transaction
     product_repo: instance ProductRepository
+    points_used: jumlah poin yang digunakan
+    point_discount: nilai potongan dari poin (dalam Rupiah)
     """
     promo_repo = PromoRepository() # [BARU] Init Repo
     
@@ -60,6 +62,19 @@ def generateStrukHtml(transaction, product_repo, member_name, order_items):
             <td>{final_line_total:,.0f}</td>
         </tr>
         """
+    
+    # Generate baris point discount jika ada
+    point_discount_row = ""
+    if point_discount > 0:
+        point_discount_row = f"""
+                <tr>
+                    <td colspan="3">Potongan Poin ({points_used} pts)</td>
+                    <td class="text-right">-Rp {point_discount:,.0f}</td>
+                </tr>
+        """
+    
+    # Hitung total akhir
+    final_total = subtotal - point_discount
 
     # Format HTML
     html_content = f"""
@@ -104,8 +119,13 @@ def generateStrukHtml(transaction, product_repo, member_name, order_items):
             </tbody>
             <tfoot>
                 <tr>
-                    <td colspan="3">Total Bayar</td>
+                    <td colspan="3">Subtotal</td>
                     <td class="text-right">Rp {subtotal:,.0f}</td>
+                </tr>
+                {point_discount_row}
+                <tr>
+                    <td colspan="3"><strong>Total Bayar</strong></td>
+                    <td class="text-right"><strong>Rp {final_total:,.0f}</strong></td>
                 </tr>
             </tfoot>
         </table>
@@ -119,8 +139,8 @@ def generateStrukHtml(transaction, product_repo, member_name, order_items):
     """
     return html_content
 
-def printTransaction(transaction, product_repo, member_name, order_items):
-    html = generateStrukHtml(transaction, product_repo, member_name, order_items)
+def printTransaction(transaction, product_repo, member_name, order_items, points_used=0, point_discount=0):
+    html = generateStrukHtml(transaction, product_repo, member_name, order_items, points_used, point_discount)
     # Simpan di folder temp atau current
     filename = f"struk_{transaction.transactionID}.html"
     abs_path = os.path.abspath(filename)

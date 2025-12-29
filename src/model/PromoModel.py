@@ -97,13 +97,39 @@ class BuyXGetYPromo(Promo):
             buyQty=buyQty, freeQty=freeQty, buyProductID=buyProductID, freeProductID=freeProductID
         )
 
-    def applyPromo(self, paidQty):
+    def applyPromo(self, totalQty):
+        """Calculate free items based on total quantity.
+        
+        For Buy X Get Y promo (e.g., Buy 2 Get 1):
+        - groupSize = buyQty + freeQty (e.g., 2+1=3)
+        - Every complete group gives freeQty free items
+        - Remainder items only give free if > buyQty
+        
+        Examples for Buy 2 Get 1:
+        - qty=2: paid=2, free=0
+        - qty=3: paid=2, free=1
+        - qty=4: paid=3, free=1
+        - qty=5: paid=4, free=1
+        - qty=6: paid=4, free=2
+        """
         if not self.isValid():
             return 0
-
-
-        # Bonus = 1 free tiap groupSize pembelian
-        return self.freeQty*(paidQty // self.buyQty)
+        
+        groupSize = self.buyQty + self.freeQty
+        completeGroups = totalQty // groupSize
+        remainder = totalQty % groupSize
+        
+        # Free items from complete groups + extra free from remainder (if remainder > buyQty)
+        freeItems = (completeGroups * self.freeQty) + max(0, remainder - self.buyQty)
+        return freeItems
+    
+    def calculatePaidQty(self, totalQty):
+        """Calculate how many items need to be paid based on total quantity."""
+        if not self.isValid():
+            return totalQty
+        
+        freeItems = self.applyPromo(totalQty)
+        return totalQty - freeItems
     
 # ============================================================
 # REPOSITORY: PromoRepository
